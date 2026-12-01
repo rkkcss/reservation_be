@@ -12,6 +12,7 @@ public class UpdateAppointmentDTO {
     private String note;
     private Long guestId;
     private Long offeringId;
+    private Long businessEmployeeId;
     private AppointmentStatus status;
 
     public Long getId() {
@@ -68,5 +69,13 @@ public class UpdateAppointmentDTO {
 
     public void setStatus(AppointmentStatus status) {
         this.status = status;
+    }
+
+    public Long getBusinessEmployeeId() {
+        return businessEmployeeId;
+    }
+
+    public void setBusinessEmployeeId(Long businessEmployeeId) {
+        this.businessEmployeeId = businessEmployeeId;
     }
 }

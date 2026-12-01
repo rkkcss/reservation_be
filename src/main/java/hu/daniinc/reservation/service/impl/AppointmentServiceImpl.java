@@ -103,7 +103,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     @Override
     @Transactional
-    public Optional<AppointmentDTO> partialUpdate(UpdateAppointmentDTO dto) {
+    public Optional<AppointmentDTO> partialUpdate(UpdateAppointmentDTO dto, Long businessId) {
         LOG.debug("Request to partially update Appointment : {}", dto);
 
         return appointmentRepository
@@ -120,6 +120,11 @@ public class AppointmentServiceImpl implements AppointmentService {
                         () -> existingAppointment.setGuest(null) // if not found or null -> set null
                     );
 
+                Optional.ofNullable(dto.getBusinessEmployeeId())
+                    .flatMap(employeeId -> businessEmployeeRepository.findByBusinessIdAndEmployeeId(businessId, employeeId))
+                    .ifPresentOrElse(existingAppointment::setBusinessEmployee, () -> {
+                        throw new GeneralException("Employee not found!", "business-employee-not-found", HttpStatus.NOT_FOUND);
+                    });
                 //rest
                 existingAppointment.setStartDate(dto.getStartDate());
                 existingAppointment.setEndDate(dto.getEndDate());

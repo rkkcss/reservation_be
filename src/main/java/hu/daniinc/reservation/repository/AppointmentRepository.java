@@ -106,7 +106,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
         """
             select a from Appointment a where a.businessEmployee.business.id = :businessId
             AND a.businessEmployee.user.login = ?#{authentication.name}
-            AND a.startDate >= CURRENT_DATE
+            AND a.startDate >= CURRENT_TIMESTAMP
             AND (LOWER(a.guest.name) LIKE LOWER(CONCAT('%', :query, '%'))
                 OR LOWER(a.guest.email) LIKE LOWER(CONCAT('%', :query, '%'))
                 OR LOWER(a.guest.phoneNumber) LIKE LOWER(CONCAT('%', :query, '%')))
@@ -148,8 +148,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
     Optional<Appointment> findNextAppointmentByBusinessAndGuestId(@Param("businessId") Long businessId, @Param("guestId") Long guestId);
 
     //Find all appointments for guest by businessId and guestId
-    @Query(
-        "select a from Appointment a where a.guest.id = :guestId and a.businessEmployee.business.id = :businessId and a.startDate > current_time"
-    )
+    @Query("select a from Appointment a where a.guest.id = :guestId and a.businessEmployee.business.id = :businessId")
     Page<Appointment> findAllByBusinessAndGuestId(@Param("businessId") Long businessId, @Param("guestId") Long guestId, Pageable pageable);
 }
