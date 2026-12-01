@@ -38,7 +38,7 @@ public interface AppointmentService {
      * @param updateAppointmentDTO the entity to update partially.
      * @return the persisted entity.
      */
-    Optional<AppointmentDTO> partialUpdate(UpdateAppointmentDTO updateAppointmentDTO);
+    Optional<AppointmentDTO> partialUpdate(UpdateAppointmentDTO updateAppointmentDTO, Long businessId);
 
     /**
      * Get all the appointments.

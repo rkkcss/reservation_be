@@ -160,7 +160,7 @@ public class AppointmentResource {
             .findByBusinessAndAppointmentId(businessId, id)
             .orElseThrow(() -> new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound"));
 
-        Optional<AppointmentDTO> result = appointmentService.partialUpdate(updateAppointmentDTO);
+        Optional<AppointmentDTO> result = appointmentService.partialUpdate(updateAppointmentDTO, businessId);
 
         return ResponseUtil.wrapOrNotFound(
             result,

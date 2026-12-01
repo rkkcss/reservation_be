@@ -9,7 +9,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", uses = { BusinessEmployeeMapper.class })
 public interface EmployeeTimeOffMapper extends EntityMapper<EmployeeTimeOffDTO, EmployeeTimeOff> {
     @Mapping(target = "businessEmployee", source = "businessEmployee")
     EmployeeTimeOffDTO toDto(EmployeeTimeOff entity);
@@ -26,10 +26,6 @@ public interface EmployeeTimeOffMapper extends EntityMapper<EmployeeTimeOffDTO, 
     @Mapping(target = "endInstant", ignore = true)
     @Mapping(target = "status", ignore = true)
     EmployeeTimeOff toEntity(CreateTimeOffDTO dto);
-
-    @Mapping(target = "appointments", ignore = true)
-    @Mapping(target = "guests", ignore = true)
-    BusinessEmployeeDTO businessEmployeeToBusinessEmployeeDTO(BusinessEmployee entity);
 
     @Named("businessEmployeeFromId")
     default BusinessEmployee businessEmployeeFromId(Long id) {
