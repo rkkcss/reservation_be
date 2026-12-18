@@ -84,6 +84,10 @@
         <constraints nullable="false" />
       </column>
 
+      <column name="stripe_customer_id" type="varchar(255)">
+        <constraints nullable="true" unique="true" />
+      </column>
+
       <!-- jhipster-needle-liquibase-add-column - JHipster will add columns here -->
     </createTable>
 

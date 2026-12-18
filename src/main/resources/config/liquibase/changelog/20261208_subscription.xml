@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+  <changeSet id="20261208-4-create-subscription" author="dani">
+    <createTable tableName="subscription">
+      <column name="id" type="BIGINT">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+
+      <column name="business_id" type="BIGINT">
+        <constraints nullable="false"/>
+      </column>
+
+      <column name="plan_id" type="BIGINT">
+        <constraints nullable="false"/>
+      </column>
+
+      <column name="stripe_subscription_id" type="VARCHAR(100)">
+        <constraints nullable="true" unique="true" uniqueConstraintName="uq_subscription_stripe"/>
+      </column>
+
+      <column name="status" type="VARCHAR(30)">
+        <constraints nullable="false"/>
+      </column>
+
+      <column name="current_period_end" type="TIMESTAMP"/>
+
+      <column name="cancel_at_period_end" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false"/>
+      </column>
+
+      <column name="created_date" type="TIMESTAMP"/>
+      <column name="modified_date" type="TIMESTAMP"/>
+      <column name="created_by" type="VARCHAR(50)"/>
+    </createTable>
+  </changeSet>
+
+  <changeSet id="20261208-5-subscription-business-index" author="dani">
+    <createIndex tableName="subscription" indexName="idx_subscription_business">
+      <column name="business_id"/>
+    </createIndex>
+  </changeSet>
+
+
+  <changeSet id="20261208-4-data" author="dani" context="faker">
+    <loadData
+      file="config/liquibase/fake-data/subscription.csv"
+      separator=";"
+      tableName="subscription"
+      usePreparedStatements="true">
+      <column name="id" type="numeric"/>
+      <column name="business_id" type="numeric"/>
+      <column name="plan_id" type="numeric"/>
+      <column name="stripe_subscription_id" type="string"/>
+      <column name="status" type="string"/>
+      <column name="current_period_end" type="date"/>
+      <column name="cancel_at_period_end" type="boolean"/>
+      <column name="created_date" type="date"/>
+      <column name="modified_date" type="date"/>
+      <column name="created_by" type="string"/>
+    </loadData>
+  </changeSet>
+</databaseChangeLog>

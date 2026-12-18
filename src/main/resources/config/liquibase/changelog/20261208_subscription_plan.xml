@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+  <changeSet id="20261208-1-create-plan" author="dani">
+    <createTable tableName="plan">
+      <column name="id" type="BIGINT">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="code" type="VARCHAR(50)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="uq_plan_code"/>
+      </column>
+      <column name="name" type="VARCHAR(100)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="stripe_price_id" type="VARCHAR(100)">
+        <constraints nullable="true" unique="true" uniqueConstraintName="uq_plan_stripe_price"/>
+      </column>
+      <column name="price_in_minor_units" type="BIGINT" defaultValueNumeric="0">
+        <constraints nullable="false"/>
+      </column>
+      <column name="currency" type="VARCHAR(10)" defaultValue="huf">
+        <constraints nullable="false"/>
+      </column>
+      <column name="max_providers" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="max_appointments_per_month" type="INT">
+        <constraints nullable="false"/>
+      </column>
+      <column name="sms_reminders" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false"/>
+      </column>
+      <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+  </changeSet>
+
+  <!-- Faker data -->
+  <changeSet id="20261208-1-data" author="dani" context="faker">
+    <loadData
+      file="config/liquibase/fake-data/plan.csv"
+      separator=";"
+      tableName="plan"
+      usePreparedStatements="true">
+      <column name="id" type="numeric"/>
+      <column name="code" type="string"/>
+      <column name="name" type="string"/>
+      <column name="stripe_price_id" type="string"/>
+      <column name="price_in_minor_units" type="numeric"/>
+      <column name="currency" type="string"/>
+      <column name="max_providers" type="numeric"/>
+      <column name="max_appointments_per_month" type="numeric"/>
+      <column name="sms_reminders" type="boolean"/>
+      <column name="active" type="boolean"/>
+    </loadData>
+  </changeSet>
+
+</databaseChangeLog>

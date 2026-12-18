@@ -105,6 +105,9 @@ public class Business implements Serializable {
     @Column(name = "onboarding_step", nullable = false)
     private OnboardingSteps onboardingStep = OnboardingSteps.BUSINESS_DETAILS;
 
+    @Column(unique = true)
+    String stripeCustomerId;
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -339,6 +342,14 @@ public class Business implements Serializable {
 
     public void setOnboardingStep(OnboardingSteps onboardingStep) {
         this.onboardingStep = onboardingStep;
+    }
+
+    public String getStripeCustomerId() {
+        return stripeCustomerId;
+    }
+
+    public void setStripeCustomerId(String stripeCustomerId) {
+        this.stripeCustomerId = stripeCustomerId;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

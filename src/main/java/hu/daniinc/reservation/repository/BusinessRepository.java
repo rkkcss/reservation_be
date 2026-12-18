@@ -32,4 +32,6 @@ public interface BusinessRepository extends JpaRepository<Business, Long> {
 
     @Query("select b from Business b where lower(b.customDomain) = lower(:domain) ")
     Optional<Business> findByCustomDomainIgnoreCase(@Param("domain") String domain);
+
+    Optional<Business> findByStripeCustomerId(String customerId);
 }

@@ -46,5 +46,8 @@
     <include file="config/liquibase/changelog/202607061_added_entity_GalleryImage.xml" relativeToChangelogFile="false" />
     <include file="config/liquibase/changelog/20260711120000_added_entity_EmployeeTimeOff.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20260711120000_added_entity_constraints_EmployeeTimeOff.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261208_subscription.xml" relativeToChangelogFile="false" />
+    <include file="config/liquibase/changelog/20261208_subscription_plan.xml" relativeToChangelogFile="false" />
+    <include file="config/liquibase/changelog/20261208_subscription_constraints.xml" relativeToChangelogFile="false" />
 
 </databaseChangeLog>
