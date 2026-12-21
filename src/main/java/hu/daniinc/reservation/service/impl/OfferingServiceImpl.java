@@ -13,7 +13,6 @@ import hu.daniinc.reservation.service.specifications.OfferingSpecification;
 import hu.daniinc.reservation.web.rest.errors.GeneralException;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
