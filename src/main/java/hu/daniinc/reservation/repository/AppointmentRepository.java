@@ -25,7 +25,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
         "SELECT a FROM Appointment a " +
         "WHERE a.startDate <= :endDate " +
         "AND a.endDate >= :startDate " +
-        "AND a.businessEmployee.user.id = :employeeId " +
+        "AND a.businessEmployee.id = :employeeId " +
         "AND a.businessEmployee.business.id = :businessId " +
         "and a.status <> 'DELETED'"
     )
@@ -64,7 +64,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
     @Query(
         "SELECT a FROM Appointment a " +
         "WHERE a.businessEmployee.business.id = :businessId " +
-        "AND (:employeeId IS NULL OR a.businessEmployee.user.id = :employeeId) " +
+        "AND (:employeeId IS NULL OR a.businessEmployee.id = :employeeId) " +
         "AND a.startDate >= :startDate AND a.endDate <= :endDate"
     )
     List<Appointment> findByBusinessIdAndEmployeeIdAndDateRange(

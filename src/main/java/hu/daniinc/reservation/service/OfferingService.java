@@ -24,7 +24,7 @@ public interface OfferingService {
      * @param offeringDTO the entity to update.
      * @return the persisted entity.
      */
-    OfferingDTO update(OfferingDTO offeringDTO);
+    OfferingDTO update(OfferingDTO offeringDTO, Long businessId);
 
     /**
      * Partially updates a offering.

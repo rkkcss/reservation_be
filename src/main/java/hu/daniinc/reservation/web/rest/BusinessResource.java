@@ -1,8 +1,10 @@
 package hu.daniinc.reservation.web.rest;
 
 import hu.daniinc.reservation.domain.enumeration.BusinessPermission;
+import hu.daniinc.reservation.domain.enumeration.BusinessRole;
 import hu.daniinc.reservation.domain.enumeration.BusinessTheme;
 import hu.daniinc.reservation.repository.BusinessRepository;
+import hu.daniinc.reservation.security.annotation.RequireBusinessRole;
 import hu.daniinc.reservation.security.annotation.RequiredBusinessPermission;
 import hu.daniinc.reservation.security.annotation.TenantBusiness;
 import hu.daniinc.reservation.service.BusinessService;
@@ -87,8 +89,10 @@ public class BusinessResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
+    @RequireBusinessRole(BusinessRole.OWNER)
     public ResponseEntity<BusinessDTO> updateBusiness(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness final Long businessId,
         @Valid @RequestBody BusinessDTO businessDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update Business : {}, {}", id, businessDTO);
@@ -103,7 +107,11 @@ public class BusinessResource {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        businessDTO = businessService.update(businessDTO);
+        if (!Objects.equals(id, businessId)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
+        }
+
+        businessDTO = businessService.update(businessDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, businessDTO.getId().toString()))
             .body(businessDTO);
@@ -121,8 +129,10 @@ public class BusinessResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
+    @RequireBusinessRole(BusinessRole.OWNER)
     public ResponseEntity<BusinessDTO> partialUpdateBusiness(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness final Long businessId,
         @NotNull @RequestBody BusinessDTO businessDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to partial update Business partially : {}, {}", id, businessDTO);
@@ -137,7 +147,10 @@ public class BusinessResource {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        Optional<BusinessDTO> result = businessService.partialUpdate(businessDTO);
+        if (!Objects.equals(id, businessId)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
+        }
+        Optional<BusinessDTO> result = businessService.partialUpdate(businessDTO, businessId);
 
         return ResponseUtil.wrapOrNotFound(
             result,
@@ -183,8 +196,12 @@ public class BusinessResource {
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBusiness(@PathVariable("id") Long id) {
+    @RequireBusinessRole(BusinessRole.OWNER)
+    public ResponseEntity<Void> deleteBusiness(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to delete Business : {}", id);
+        if (!Objects.equals(id, businessId)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
+        }
         businessService.delete(id);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id.toString()))
@@ -200,9 +217,13 @@ public class BusinessResource {
     }
 
     @PostMapping("/logo")
-    public ResponseEntity<String> getBusinessLogo(@RequestBody BusinessAppearanceDTO businessAppearanceDTO) {
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_BUSINESS_SETTINGS)
+    public ResponseEntity<String> getBusinessLogo(
+        @TenantBusiness Long businessId,
+        @RequestBody BusinessAppearanceDTO businessAppearanceDTO
+    ) {
         LOG.debug("REST request to change Business Logo : {}", businessAppearanceDTO.getLogo());
-        businessService.changeBusinessLogo(businessAppearanceDTO.getLogo());
+        businessService.changeBusinessLogo(businessAppearanceDTO.getLogo(), businessId);
         return ResponseEntity.ok().body(businessAppearanceDTO.getLogo());
     }
 

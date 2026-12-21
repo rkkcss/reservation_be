@@ -20,4 +20,8 @@ public interface CustomWorkingHoursMapper extends EntityMapper<CustomWorkingHour
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
     BusinessEmployeeDTO toDtoBusinessEmployeeId(BusinessEmployee businessEmployee);
+
+    @Mapping(target = "businessEmployee", ignore = true)
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void partialUpdate(@MappingTarget CustomWorkingHours entity, CustomWorkingHoursDTO dto);
 }

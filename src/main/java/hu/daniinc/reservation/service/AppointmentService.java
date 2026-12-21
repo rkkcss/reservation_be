@@ -30,7 +30,7 @@ public interface AppointmentService {
      * @param appointmentDTO the entity to update.
      * @return the persisted entity.
      */
-    AppointmentDTO update(AppointmentDTO appointmentDTO);
+    AppointmentDTO update(AppointmentDTO appointmentDTO, Long businessId);
 
     /**
      * Partially updates a appointment.
@@ -54,14 +54,14 @@ public interface AppointmentService {
      * @param id the id of the entity.
      * @return the entity.
      */
-    Optional<AppointmentDTO> findOne(Long id);
+    Optional<AppointmentDTO> findOne(Long id, Long businessId);
 
     /**
      * Delete the "id" appointment.
      *
      * @param id the id of the entity.
      */
-    void logicalDelete(Long id);
+    void logicalDelete(Long id, Long businessId);
 
     Map<LocalDate, List<Instant>> getAvailableSlotsBetweenDates(
         Long businessId,

@@ -117,19 +117,26 @@ public class BusinessServiceImpl implements BusinessService {
     }
 
     @Override
-    public BusinessDTO update(BusinessDTO businessDTO) {
+    public BusinessDTO update(BusinessDTO businessDTO, Long businessId) {
         LOG.debug("Request to update Business : {}", businessDTO);
-        Business business = businessMapper.toEntity(businessDTO);
+        Business business = businessRepository
+            .findBusinessByLoginAndBusinessId(businessId)
+            .orElseThrow(() -> new EntityNotFoundException("Business not found"));
+        if (!Objects.equals(business.getId(), businessDTO.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
+        }
+        businessMapper.partialUpdate(business, businessDTO);
         business = businessRepository.save(business);
         return businessMapper.toDto(business);
     }
 
     @Override
-    public Optional<BusinessDTO> partialUpdate(BusinessDTO businessDTO) {
+    public Optional<BusinessDTO> partialUpdate(BusinessDTO businessDTO, Long businessId) {
         LOG.debug("Request to partially update Business : {}", businessDTO);
 
         return businessRepository
-            .findById(businessDTO.getId())
+            .findBusinessByLoginAndBusinessId(businessId)
+            .filter(existing -> Objects.equals(existing.getId(), businessDTO.getId()))
             .map(existingBusiness -> {
                 businessMapper.partialUpdate(existingBusiness, businessDTO);
 
@@ -170,12 +177,13 @@ public class BusinessServiceImpl implements BusinessService {
 
     @Override
     @CacheEvict(value = { "businessBySlug", "businessByCustomDomain" }, allEntries = true)
-    public void changeBusinessLogo(String newLogo) {
+    public void changeBusinessLogo(String newLogo, Long businessId) {
         LOG.debug("Request to change Business Logo");
 
         Business business = businessRepository
-            .findBusinessByLoginAndBusinessId(1L)
+            .findBusinessByLoginAndBusinessId(businessId)
             .orElseThrow(() -> new EntityNotFoundException("No Business Found"));
+        business.setLogo(newLogo);
         businessRepository.save(business);
     }
 

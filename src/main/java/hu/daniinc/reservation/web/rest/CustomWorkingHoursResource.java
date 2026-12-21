@@ -1,6 +1,9 @@
 package hu.daniinc.reservation.web.rest;
 
+import hu.daniinc.reservation.domain.enumeration.BusinessPermission;
 import hu.daniinc.reservation.repository.CustomWorkingHoursRepository;
+import hu.daniinc.reservation.security.annotation.RequiredBusinessPermission;
+import hu.daniinc.reservation.security.annotation.TenantBusiness;
 import hu.daniinc.reservation.service.CustomWorkingHoursService;
 import hu.daniinc.reservation.service.dto.CustomWorkingHoursDTO;
 import hu.daniinc.reservation.web.rest.errors.BadRequestAlertException;
@@ -58,13 +61,16 @@ public class CustomWorkingHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
-    public ResponseEntity<CustomWorkingHoursDTO> createCustomWorkingHours(@Valid @RequestBody CustomWorkingHoursDTO customWorkingHoursDTO)
-        throws URISyntaxException {
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
+    public ResponseEntity<CustomWorkingHoursDTO> createCustomWorkingHours(
+        @TenantBusiness Long businessId,
+        @Valid @RequestBody CustomWorkingHoursDTO customWorkingHoursDTO
+    ) throws URISyntaxException {
         LOG.debug("REST request to save CustomWorkingHours : {}", customWorkingHoursDTO);
         if (customWorkingHoursDTO.getId() != null) {
             throw new BadRequestAlertException("A new customWorkingHours cannot already have an ID", ENTITY_NAME, "idexists");
         }
-        customWorkingHoursDTO = customWorkingHoursService.save(customWorkingHoursDTO);
+        customWorkingHoursDTO = customWorkingHoursService.save(customWorkingHoursDTO, businessId);
         return ResponseEntity.created(new URI("/api/custom-working-hours/" + customWorkingHoursDTO.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(applicationName, true, ENTITY_NAME, customWorkingHoursDTO.getId().toString()))
             .body(customWorkingHoursDTO);
@@ -81,8 +87,10 @@ public class CustomWorkingHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
     public ResponseEntity<CustomWorkingHoursDTO> updateCustomWorkingHours(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness Long businessId,
         @Valid @RequestBody CustomWorkingHoursDTO customWorkingHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update CustomWorkingHours : {}, {}", id, customWorkingHoursDTO);
@@ -93,11 +101,11 @@ public class CustomWorkingHoursResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!customWorkingHoursRepository.existsById(id)) {
+        if (!customWorkingHoursRepository.findByIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        customWorkingHoursDTO = customWorkingHoursService.update(customWorkingHoursDTO);
+        customWorkingHoursDTO = customWorkingHoursService.update(customWorkingHoursDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, customWorkingHoursDTO.getId().toString()))
             .body(customWorkingHoursDTO);
@@ -115,8 +123,10 @@ public class CustomWorkingHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
     public ResponseEntity<CustomWorkingHoursDTO> partialUpdateCustomWorkingHours(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness Long businessId,
         @NotNull @RequestBody CustomWorkingHoursDTO customWorkingHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to partial update CustomWorkingHours partially : {}, {}", id, customWorkingHoursDTO);
@@ -127,11 +137,11 @@ public class CustomWorkingHoursResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!customWorkingHoursRepository.existsById(id)) {
+        if (!customWorkingHoursRepository.findByIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        Optional<CustomWorkingHoursDTO> result = customWorkingHoursService.partialUpdate(customWorkingHoursDTO);
+        Optional<CustomWorkingHoursDTO> result = customWorkingHoursService.partialUpdate(customWorkingHoursDTO, businessId);
 
         return ResponseUtil.wrapOrNotFound(
             result,
@@ -147,10 +157,11 @@ public class CustomWorkingHoursResource {
      */
     @GetMapping("")
     public ResponseEntity<List<CustomWorkingHoursDTO>> getAllCustomWorkingHours(
+        @TenantBusiness Long businessId,
         @org.springdoc.core.annotations.ParameterObject Pageable pageable
     ) {
         LOG.debug("REST request to get a page of CustomWorkingHours");
-        Page<CustomWorkingHoursDTO> page = customWorkingHoursService.findAll(pageable);
+        Page<CustomWorkingHoursDTO> page = customWorkingHoursService.findAll(businessId, pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
@@ -162,9 +173,9 @@ public class CustomWorkingHoursResource {
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the customWorkingHoursDTO, or with status {@code 404 (Not Found)}.
      */
     @GetMapping("/{id}")
-    public ResponseEntity<CustomWorkingHoursDTO> getCustomWorkingHours(@PathVariable("id") Long id) {
+    public ResponseEntity<CustomWorkingHoursDTO> getCustomWorkingHours(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to get CustomWorkingHours : {}", id);
-        Optional<CustomWorkingHoursDTO> customWorkingHoursDTO = customWorkingHoursService.findOne(id);
+        Optional<CustomWorkingHoursDTO> customWorkingHoursDTO = customWorkingHoursService.findOne(id, businessId);
         return ResponseUtil.wrapOrNotFound(customWorkingHoursDTO);
     }
 
@@ -175,9 +186,10 @@ public class CustomWorkingHoursResource {
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCustomWorkingHours(@PathVariable("id") Long id) {
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
+    public ResponseEntity<Void> deleteCustomWorkingHours(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to delete CustomWorkingHours : {}", id);
-        customWorkingHoursService.delete(id);
+        customWorkingHoursService.delete(id, businessId);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id.toString()))
             .build();

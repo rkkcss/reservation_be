@@ -1,6 +1,9 @@
 package hu.daniinc.reservation.web.rest;
 
+import hu.daniinc.reservation.domain.enumeration.BusinessPermission;
 import hu.daniinc.reservation.repository.BusinessOpeningHoursRepository;
+import hu.daniinc.reservation.security.annotation.RequiredBusinessPermission;
+import hu.daniinc.reservation.security.annotation.TenantBusiness;
 import hu.daniinc.reservation.service.BusinessOpeningHoursService;
 import hu.daniinc.reservation.service.dto.BusinessOpeningHoursDTO;
 import hu.daniinc.reservation.web.rest.errors.BadRequestAlertException;
@@ -60,14 +63,16 @@ public class BusinessOpeningHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_BUSINESS_SETTINGS)
     public ResponseEntity<BusinessOpeningHoursDTO> createBusinessOpeningHours(
+        @TenantBusiness Long businessId,
         @Valid @RequestBody BusinessOpeningHoursDTO businessOpeningHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to save BusinessOpeningHours : {}", businessOpeningHoursDTO);
         if (businessOpeningHoursDTO.getId() != null) {
             throw new BadRequestAlertException("A new businessOpeningHours cannot already have an ID", ENTITY_NAME, "idexists");
         }
-        businessOpeningHoursDTO = businessOpeningHoursService.save(businessOpeningHoursDTO);
+        businessOpeningHoursDTO = businessOpeningHoursService.save(businessOpeningHoursDTO, businessId);
         return ResponseEntity.created(new URI("/api/business-opening-hours/" + businessOpeningHoursDTO.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(applicationName, true, ENTITY_NAME, businessOpeningHoursDTO.getId().toString()))
             .body(businessOpeningHoursDTO);
@@ -84,8 +89,10 @@ public class BusinessOpeningHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_BUSINESS_SETTINGS)
     public ResponseEntity<BusinessOpeningHoursDTO> updateBusinessOpeningHours(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness Long businessId,
         @Valid @RequestBody BusinessOpeningHoursDTO businessOpeningHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update BusinessOpeningHours : {}, {}", id, businessOpeningHoursDTO);
@@ -96,11 +103,11 @@ public class BusinessOpeningHoursResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!businessOpeningHoursRepository.existsById(id)) {
+        if (!businessOpeningHoursRepository.findByIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        businessOpeningHoursDTO = businessOpeningHoursService.update(businessOpeningHoursDTO);
+        businessOpeningHoursDTO = businessOpeningHoursService.update(businessOpeningHoursDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, businessOpeningHoursDTO.getId().toString()))
             .body(businessOpeningHoursDTO);
@@ -118,8 +125,10 @@ public class BusinessOpeningHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_BUSINESS_SETTINGS)
     public ResponseEntity<BusinessOpeningHoursDTO> partialUpdateBusinessOpeningHours(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness Long businessId,
         @NotNull @RequestBody BusinessOpeningHoursDTO businessOpeningHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to partial update BusinessOpeningHours partially : {}, {}", id, businessOpeningHoursDTO);
@@ -130,11 +139,11 @@ public class BusinessOpeningHoursResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!businessOpeningHoursRepository.existsById(id)) {
+        if (!businessOpeningHoursRepository.findByIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        Optional<BusinessOpeningHoursDTO> result = businessOpeningHoursService.partialUpdate(businessOpeningHoursDTO);
+        Optional<BusinessOpeningHoursDTO> result = businessOpeningHoursService.partialUpdate(businessOpeningHoursDTO, businessId);
 
         return ResponseUtil.wrapOrNotFound(
             result,
@@ -150,10 +159,11 @@ public class BusinessOpeningHoursResource {
      */
     @GetMapping("")
     public ResponseEntity<List<BusinessOpeningHoursDTO>> getAllBusinessOpeningHours(
+        @TenantBusiness Long businessId,
         @org.springdoc.core.annotations.ParameterObject Pageable pageable
     ) {
         LOG.debug("REST request to get a page of BusinessOpeningHours");
-        Page<BusinessOpeningHoursDTO> page = businessOpeningHoursService.findAll(pageable);
+        Page<BusinessOpeningHoursDTO> page = businessOpeningHoursService.findAll(businessId, pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
@@ -165,9 +175,9 @@ public class BusinessOpeningHoursResource {
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the businessOpeningHoursDTO, or with status {@code 404 (Not Found)}.
      */
     @GetMapping("/{id}")
-    public ResponseEntity<BusinessOpeningHoursDTO> getBusinessOpeningHour(@PathVariable("id") Long id) {
+    public ResponseEntity<BusinessOpeningHoursDTO> getBusinessOpeningHour(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to get BusinessOpeningHours : {}", id);
-        Optional<BusinessOpeningHoursDTO> businessOpeningHoursDTO = businessOpeningHoursService.findOne(id);
+        Optional<BusinessOpeningHoursDTO> businessOpeningHoursDTO = businessOpeningHoursService.findOne(id, businessId);
         return ResponseUtil.wrapOrNotFound(businessOpeningHoursDTO);
     }
 
@@ -178,9 +188,10 @@ public class BusinessOpeningHoursResource {
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBusinessOpeningHours(@PathVariable("id") Long id) {
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_BUSINESS_SETTINGS)
+    public ResponseEntity<Void> deleteBusinessOpeningHours(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to delete BusinessOpeningHours : {}", id);
-        businessOpeningHoursService.delete(id);
+        businessOpeningHoursService.delete(id, businessId);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id.toString()))
             .build();
@@ -196,16 +207,18 @@ public class BusinessOpeningHoursResource {
     }
 
     @PostMapping("/business/{businessId}")
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_BUSINESS_SETTINGS)
     public ResponseEntity<List<BusinessOpeningHoursDTO>> createBusinessOpeningHours(
         @PathVariable("businessId") Long businessId,
+        @TenantBusiness Long tenantBusinessId,
         @RequestBody List<BusinessOpeningHoursDTO> businessOpeningHoursDTOs
     ) {
-        LOG.debug("REST request to save BusinessOpeningHours list : {}", businessId);
-        if (businessId == null) {
-            throw new GeneralException("business id is null", "business-id-null", HttpStatus.BAD_REQUEST);
+        LOG.debug("REST request to save BusinessOpeningHours list : {}", tenantBusinessId);
+        if (!Objects.equals(businessId, tenantBusinessId)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            businessOpeningHoursService.saveOpeningHoursList(businessId, businessOpeningHoursDTOs)
+            businessOpeningHoursService.saveOpeningHoursList(tenantBusinessId, businessOpeningHoursDTOs)
         );
     }
 }

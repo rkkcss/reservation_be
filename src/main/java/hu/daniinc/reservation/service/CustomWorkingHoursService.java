@@ -15,7 +15,7 @@ public interface CustomWorkingHoursService {
      * @param customWorkingHoursDTO the entity to save.
      * @return the persisted entity.
      */
-    CustomWorkingHoursDTO save(CustomWorkingHoursDTO customWorkingHoursDTO);
+    CustomWorkingHoursDTO save(CustomWorkingHoursDTO customWorkingHoursDTO, Long businessId);
 
     /**
      * Updates a customWorkingHours.
@@ -23,7 +23,7 @@ public interface CustomWorkingHoursService {
      * @param customWorkingHoursDTO the entity to update.
      * @return the persisted entity.
      */
-    CustomWorkingHoursDTO update(CustomWorkingHoursDTO customWorkingHoursDTO);
+    CustomWorkingHoursDTO update(CustomWorkingHoursDTO customWorkingHoursDTO, Long businessId);
 
     /**
      * Partially updates a customWorkingHours.
@@ -31,7 +31,7 @@ public interface CustomWorkingHoursService {
      * @param customWorkingHoursDTO the entity to update partially.
      * @return the persisted entity.
      */
-    Optional<CustomWorkingHoursDTO> partialUpdate(CustomWorkingHoursDTO customWorkingHoursDTO);
+    Optional<CustomWorkingHoursDTO> partialUpdate(CustomWorkingHoursDTO customWorkingHoursDTO, Long businessId);
 
     /**
      * Get all the customWorkingHours.
@@ -39,7 +39,7 @@ public interface CustomWorkingHoursService {
      * @param pageable the pagination information.
      * @return the list of entities.
      */
-    Page<CustomWorkingHoursDTO> findAll(Pageable pageable);
+    Page<CustomWorkingHoursDTO> findAll(Long businessId, Pageable pageable);
 
     /**
      * Get the "id" customWorkingHours.
@@ -47,12 +47,12 @@ public interface CustomWorkingHoursService {
      * @param id the id of the entity.
      * @return the entity.
      */
-    Optional<CustomWorkingHoursDTO> findOne(Long id);
+    Optional<CustomWorkingHoursDTO> findOne(Long id, Long businessId);
 
     /**
      * Delete the "id" customWorkingHours.
      *
      * @param id the id of the entity.
      */
-    void delete(Long id);
+    void delete(Long id, Long businessId);
 }

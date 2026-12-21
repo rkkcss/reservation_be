@@ -10,6 +10,7 @@ import hu.daniinc.reservation.service.dto.BusinessOpeningHoursDTO;
 import hu.daniinc.reservation.service.dto.WorkingHoursDTO;
 import hu.daniinc.reservation.service.mapper.BusinessOpeningHoursMapper;
 import hu.daniinc.reservation.web.rest.errors.GeneralException;
+import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -49,27 +50,35 @@ public class BusinessOpeningHoursServiceImpl implements BusinessOpeningHoursServ
     }
 
     @Override
-    public BusinessOpeningHoursDTO save(BusinessOpeningHoursDTO businessOpeningHoursDTO) {
+    public BusinessOpeningHoursDTO save(BusinessOpeningHoursDTO businessOpeningHoursDTO, Long businessId) {
         LOG.debug("Request to save BusinessOpeningHours : {}", businessOpeningHoursDTO);
         BusinessOpeningHours businessOpeningHours = businessOpeningHoursMapper.toEntity(businessOpeningHoursDTO);
+        businessOpeningHours.setBusiness(
+            businessRepository.findById(businessId).orElseThrow(() -> new EntityNotFoundException("Business not found"))
+        );
         businessOpeningHours = businessOpeningHoursRepository.save(businessOpeningHours);
         return businessOpeningHoursMapper.toDto(businessOpeningHours);
     }
 
     @Override
-    public BusinessOpeningHoursDTO update(BusinessOpeningHoursDTO businessOpeningHoursDTO) {
+    public BusinessOpeningHoursDTO update(BusinessOpeningHoursDTO businessOpeningHoursDTO, Long businessId) {
         LOG.debug("Request to update BusinessOpeningHours : {}", businessOpeningHoursDTO);
-        BusinessOpeningHours businessOpeningHours = businessOpeningHoursMapper.toEntity(businessOpeningHoursDTO);
+        BusinessOpeningHours businessOpeningHours = businessOpeningHoursRepository
+            .findByIdAndBusinessId(businessOpeningHoursDTO.getId(), businessId)
+            .orElseThrow(() -> new EntityNotFoundException("Business opening hours not found"));
+        businessOpeningHours.setDayOfWeek(businessOpeningHoursDTO.getDayOfWeek());
+        businessOpeningHours.setStartTime(businessOpeningHoursDTO.getStartTime());
+        businessOpeningHours.setEndTime(businessOpeningHoursDTO.getEndTime());
         businessOpeningHours = businessOpeningHoursRepository.save(businessOpeningHours);
         return businessOpeningHoursMapper.toDto(businessOpeningHours);
     }
 
     @Override
-    public Optional<BusinessOpeningHoursDTO> partialUpdate(BusinessOpeningHoursDTO businessOpeningHoursDTO) {
+    public Optional<BusinessOpeningHoursDTO> partialUpdate(BusinessOpeningHoursDTO businessOpeningHoursDTO, Long businessId) {
         LOG.debug("Request to partially update BusinessOpeningHours : {}", businessOpeningHoursDTO);
 
         return businessOpeningHoursRepository
-            .findById(businessOpeningHoursDTO.getId())
+            .findByIdAndBusinessId(businessOpeningHoursDTO.getId(), businessId)
             .map(existingBusinessOpeningHours -> {
                 businessOpeningHoursMapper.partialUpdate(existingBusinessOpeningHours, businessOpeningHoursDTO);
 
@@ -81,22 +90,25 @@ public class BusinessOpeningHoursServiceImpl implements BusinessOpeningHoursServ
 
     @Override
     @Transactional(readOnly = true)
-    public Page<BusinessOpeningHoursDTO> findAll(Pageable pageable) {
+    public Page<BusinessOpeningHoursDTO> findAll(Long businessId, Pageable pageable) {
         LOG.debug("Request to get all BusinessOpeningHours");
-        return businessOpeningHoursRepository.findAll(pageable).map(businessOpeningHoursMapper::toDto);
+        return businessOpeningHoursRepository.findPageByBusinessId(businessId, pageable).map(businessOpeningHoursMapper::toDto);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<BusinessOpeningHoursDTO> findOne(Long id) {
+    public Optional<BusinessOpeningHoursDTO> findOne(Long id, Long businessId) {
         LOG.debug("Request to get BusinessOpeningHours : {}", id);
-        return businessOpeningHoursRepository.findById(id).map(businessOpeningHoursMapper::toDto);
+        return businessOpeningHoursRepository.findByIdAndBusinessId(id, businessId).map(businessOpeningHoursMapper::toDto);
     }
 
     @Override
-    public void delete(Long id) {
+    public void delete(Long id, Long businessId) {
         LOG.debug("Request to delete BusinessOpeningHours : {}", id);
-        businessOpeningHoursRepository.deleteById(id);
+        BusinessOpeningHours hours = businessOpeningHoursRepository
+            .findByIdAndBusinessId(id, businessId)
+            .orElseThrow(() -> new EntityNotFoundException("Business opening hours not found"));
+        businessOpeningHoursRepository.delete(hours);
     }
 
     @Override

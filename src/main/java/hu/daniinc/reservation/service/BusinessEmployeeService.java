@@ -16,11 +16,11 @@ public interface BusinessEmployeeService {
 
     BusinessEmployeeDTO findByBusinessIdAndUserId(Long businessId, Long userId);
 
-    BusinessEmployeeDTO updatePermissions(Long businessEmployeeId, Set<BusinessPermission> permissions);
+    BusinessEmployeeDTO updatePermissions(Long businessId, Long businessEmployeeId, Set<BusinessPermission> permissions);
 
     List<BusinessEmployeeDTO> findAllPublicByBusinessId(Long businessId);
 
-    BusinessEmployeeDTO changeEmployeeStatus(Long businessEmployeeId, boolean status);
+    BusinessEmployeeDTO changeEmployeeStatus(Long businessId, Long businessEmployeeId, boolean status);
 
     BusinessEmployeeDTO findById(long businessEmployeeId);
 }

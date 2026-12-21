@@ -26,7 +26,7 @@ public interface GuestService {
      * @param guestDTO the entity to update.
      * @return the persisted entity.
      */
-    GuestDTO update(GuestDTO guestDTO);
+    GuestDTO update(GuestDTO guestDTO, Long businessId);
 
     /**
      * Partially updates a guest.
@@ -34,7 +34,7 @@ public interface GuestService {
      * @param guestDTO the entity to update partially.
      * @return the persisted entity.
      */
-    Optional<GuestDTO> partialUpdate(GuestDTO guestDTO);
+    Optional<GuestDTO> partialUpdate(GuestDTO guestDTO, Long businessId);
 
     /**
      * Get all the guests.
@@ -64,7 +64,7 @@ public interface GuestService {
      *
      * @param id the id of the entity.
      */
-    void delete(Long id);
+    void delete(Long id, Long businessId);
 
     List<GuestDTO> findAllBySearchString(Long businessId, String searchString);
 

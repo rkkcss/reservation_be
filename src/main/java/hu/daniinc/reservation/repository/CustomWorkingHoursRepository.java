@@ -14,6 +14,15 @@ import org.springframework.stereotype.Repository;
 @SuppressWarnings("unused")
 @Repository
 public interface CustomWorkingHoursRepository extends JpaRepository<CustomWorkingHours, Long> {
+    @Query("select c from CustomWorkingHours c where c.id = :id and c.businessEmployee.business.id = :businessId")
+    Optional<CustomWorkingHours> findByIdAndBusinessId(@Param("id") Long id, @Param("businessId") Long businessId);
+
+    @Query("select c from CustomWorkingHours c where c.businessEmployee.business.id = :businessId")
+    org.springframework.data.domain.Page<CustomWorkingHours> findAllByBusinessId(
+        @Param("businessId") Long businessId,
+        org.springframework.data.domain.Pageable pageable
+    );
+
     Optional<CustomWorkingHours> findByBusinessEmployeeIdAndWorkDate(Long businessId, LocalDate date);
 
     @Query(
@@ -23,7 +32,7 @@ public interface CustomWorkingHoursRepository extends JpaRepository<CustomWorkin
 
     @Query(
         "SELECT c FROM CustomWorkingHours c WHERE c.businessEmployee.business.id = :businessId " +
-        "AND c.businessEmployee.user.id = :employeeId AND c.workDate BETWEEN :from AND :to"
+        "AND c.businessEmployee.id = :employeeId AND c.workDate BETWEEN :from AND :to"
     )
     List<CustomWorkingHours> findByBusinessIdAndEmployeeIdAndWorkDateBetween(
         @Param("businessId") Long businessId,

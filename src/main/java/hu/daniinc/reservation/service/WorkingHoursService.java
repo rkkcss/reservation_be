@@ -16,7 +16,7 @@ public interface WorkingHoursService {
      * @param workingHoursDTO the entity to save.
      * @return the persisted entity.
      */
-    WorkingHoursDTO save(WorkingHoursDTO workingHoursDTO);
+    WorkingHoursDTO save(WorkingHoursDTO workingHoursDTO, Long businessId);
 
     /**
      * Updates a workingHours.
@@ -24,7 +24,7 @@ public interface WorkingHoursService {
      * @param workingHoursDTO the entity to update.
      * @return the persisted entity.
      */
-    WorkingHoursDTO update(WorkingHoursDTO workingHoursDTO);
+    WorkingHoursDTO update(WorkingHoursDTO workingHoursDTO, Long businessId);
 
     /**
      * Partially updates a workingHours.
@@ -32,7 +32,7 @@ public interface WorkingHoursService {
      * @param workingHoursDTO the entity to update partially.
      * @return the persisted entity.
      */
-    Optional<WorkingHoursDTO> partialUpdate(WorkingHoursDTO workingHoursDTO);
+    Optional<WorkingHoursDTO> partialUpdate(WorkingHoursDTO workingHoursDTO, Long businessId);
 
     /**
      * Get all the workingHours.
@@ -48,14 +48,14 @@ public interface WorkingHoursService {
      * @param id the id of the entity.
      * @return the entity.
      */
-    Optional<WorkingHoursDTO> findOne(Long id);
+    Optional<WorkingHoursDTO> findOne(Long id, Long businessId);
 
     /**
      * Delete the "id" workingHours.
      *
      * @param id the id of the entity.
      */
-    void delete(Long id);
+    void delete(Long id, Long businessId);
 
     List<WorkingHoursDTO> getAllByBusinessAndEmployeeId(Long businessId, Long employeeId);
 

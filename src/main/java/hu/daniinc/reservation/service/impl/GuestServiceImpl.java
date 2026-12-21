@@ -4,6 +4,7 @@ import hu.daniinc.reservation.domain.Appointment;
 import hu.daniinc.reservation.domain.BusinessEmployee;
 import hu.daniinc.reservation.domain.Guest;
 import hu.daniinc.reservation.domain.enumeration.AppointmentStatus;
+import hu.daniinc.reservation.domain.enumeration.BusinessPermission;
 import hu.daniinc.reservation.repository.AppointmentRepository;
 import hu.daniinc.reservation.repository.BusinessEmployeeRepository;
 import hu.daniinc.reservation.repository.GuestRepository;
@@ -17,6 +18,7 @@ import hu.daniinc.reservation.service.specifications.GuestSpecification;
 import hu.daniinc.reservation.web.rest.errors.GeneralException;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -76,22 +78,27 @@ public class GuestServiceImpl implements GuestService {
     }
 
     @Override
-    public GuestDTO update(GuestDTO guestDTO) {
+    public GuestDTO update(GuestDTO guestDTO, Long businessId) {
         LOG.debug("Request to update Guest : {}", guestDTO);
-        Guest guest = guestMapper.toEntity(guestDTO);
+        Guest guest = getAccessibleGuest(guestDTO.getId(), businessId);
+        guest.setName(guestDTO.getName());
+        guest.setEmail(guestDTO.getEmail());
+        guest.setPhoneNumber(guestDTO.getPhoneNumber());
+        guest.setCanBook(guestDTO.getCanBook());
         guest = guestRepository.save(guest);
         return guestMapper.toDto(guest);
     }
 
     @Override
-    public Optional<GuestDTO> partialUpdate(GuestDTO guestDTO) {
+    public Optional<GuestDTO> partialUpdate(GuestDTO guestDTO, Long businessId) {
         LOG.debug("Request to partially update Guest : {}", guestDTO);
 
-        return guestRepository
-            .findById(guestDTO.getId())
+        return Optional.of(getAccessibleGuest(guestDTO.getId(), businessId))
             .map(existingGuest -> {
-                guestMapper.partialUpdate(existingGuest, guestDTO);
-
+                if (guestDTO.getName() != null) existingGuest.setName(guestDTO.getName());
+                if (guestDTO.getEmail() != null) existingGuest.setEmail(guestDTO.getEmail());
+                if (guestDTO.getPhoneNumber() != null) existingGuest.setPhoneNumber(guestDTO.getPhoneNumber());
+                if (guestDTO.getCanBook() != null) existingGuest.setCanBook(guestDTO.getCanBook());
                 return existingGuest;
             })
             .map(guestRepository::save)
@@ -126,9 +133,25 @@ public class GuestServiceImpl implements GuestService {
     }
 
     @Override
-    public void delete(Long id) {
+    public void delete(Long id, Long businessId) {
         LOG.debug("Request to delete Guest : {}", id);
-        guestRepository.deleteById(id);
+        guestRepository.delete(getAccessibleGuest(id, businessId));
+    }
+
+    private Guest getAccessibleGuest(Long guestId, Long businessId) {
+        Guest guest = guestRepository
+            .findByGuestIdAndBusinessId(guestId, businessId)
+            .orElseThrow(() -> new GeneralException("Guest not found", "guest-not-found", HttpStatus.NOT_FOUND));
+        BusinessEmployee employee = businessEmployeeRepository
+            .findByUserLoginAndBusinessId(businessId)
+            .orElseThrow(() -> new GeneralException("Employee not found", "employee-not-found", HttpStatus.FORBIDDEN));
+        if (
+            !Objects.equals(employee.getId(), guest.getBusinessEmployee().getId()) &&
+            !employee.hasPermission(BusinessPermission.VIEW_ALL_GUESTS)
+        ) {
+            throw new AccessDeniedException("You cannot modify another employee's guest");
+        }
+        return guest;
     }
 
     @Override

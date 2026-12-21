@@ -17,7 +17,7 @@ public interface BusinessOpeningHoursService {
      * @param businessOpeningHoursDTO the entity to save.
      * @return the persisted entity.
      */
-    BusinessOpeningHoursDTO save(BusinessOpeningHoursDTO businessOpeningHoursDTO);
+    BusinessOpeningHoursDTO save(BusinessOpeningHoursDTO businessOpeningHoursDTO, Long businessId);
 
     /**
      * Updates a businessOpeningHours.
@@ -25,7 +25,7 @@ public interface BusinessOpeningHoursService {
      * @param businessOpeningHoursDTO the entity to update.
      * @return the persisted entity.
      */
-    BusinessOpeningHoursDTO update(BusinessOpeningHoursDTO businessOpeningHoursDTO);
+    BusinessOpeningHoursDTO update(BusinessOpeningHoursDTO businessOpeningHoursDTO, Long businessId);
 
     /**
      * Partially updates a businessOpeningHours.
@@ -33,7 +33,7 @@ public interface BusinessOpeningHoursService {
      * @param businessOpeningHoursDTO the entity to update partially.
      * @return the persisted entity.
      */
-    Optional<BusinessOpeningHoursDTO> partialUpdate(BusinessOpeningHoursDTO businessOpeningHoursDTO);
+    Optional<BusinessOpeningHoursDTO> partialUpdate(BusinessOpeningHoursDTO businessOpeningHoursDTO, Long businessId);
 
     /**
      * Get all the businessOpeningHours.
@@ -41,7 +41,7 @@ public interface BusinessOpeningHoursService {
      * @param pageable the pagination information.
      * @return the list of entities.
      */
-    Page<BusinessOpeningHoursDTO> findAll(Pageable pageable);
+    Page<BusinessOpeningHoursDTO> findAll(Long businessId, Pageable pageable);
 
     /**
      * Get the "id" businessOpeningHours.
@@ -49,14 +49,14 @@ public interface BusinessOpeningHoursService {
      * @param id the id of the entity.
      * @return the entity.
      */
-    Optional<BusinessOpeningHoursDTO> findOne(Long id);
+    Optional<BusinessOpeningHoursDTO> findOne(Long id, Long businessId);
 
     /**
      * Delete the "id" businessOpeningHours.
      *
      * @param id the id of the entity.
      */
-    void delete(Long id);
+    void delete(Long id, Long businessId);
 
     List<BusinessOpeningHoursDTO> findAllByBusinessId(Long businessId);
 

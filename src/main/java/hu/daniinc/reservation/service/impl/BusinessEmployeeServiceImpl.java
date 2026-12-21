@@ -87,11 +87,9 @@ public class BusinessEmployeeServiceImpl implements BusinessEmployeeService {
     }
 
     @Override
-    public BusinessEmployeeDTO updatePermissions(Long businessEmployeeId, Set<BusinessPermission> permissions) {
+    public BusinessEmployeeDTO updatePermissions(Long businessId, Long businessEmployeeId, Set<BusinessPermission> permissions) {
         BusinessEmployee businessEmployee = businessEmployeeRepository
-            .findById(businessEmployeeId)
-            .stream()
-            .findFirst()
+            .findByBusinessIdAndBusinessEmployeeId(businessId, businessEmployeeId)
             .orElseThrow(() -> new EntityNotFoundException("Business employee not found"));
         businessEmployee.setPermissions(permissions);
 
@@ -125,9 +123,9 @@ public class BusinessEmployeeServiceImpl implements BusinessEmployeeService {
     }
 
     @Override
-    public BusinessEmployeeDTO changeEmployeeStatus(Long businessEmployeeId, boolean status) {
+    public BusinessEmployeeDTO changeEmployeeStatus(Long businessId, Long businessEmployeeId, boolean status) {
         return businessEmployeeRepository
-            .findByEmployeeId(businessEmployeeId)
+            .findByBusinessIdAndBusinessEmployeeId(businessId, businessEmployeeId)
             .map(businessEmployee -> {
                 BasicEntityStatus newStatus = status ? BasicEntityStatus.ACTIVE : BasicEntityStatus.INACTIVE;
                 businessEmployee.setStatus(newStatus);

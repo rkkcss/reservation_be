@@ -13,6 +13,7 @@ import hu.daniinc.reservation.service.specifications.OfferingSpecification;
 import hu.daniinc.reservation.web.rest.errors.GeneralException;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -69,9 +70,15 @@ public class OfferingServiceImpl implements OfferingService {
     }
 
     @Override
-    public OfferingDTO update(OfferingDTO offeringDTO) {
+    public OfferingDTO update(OfferingDTO offeringDTO, Long businessId) {
         LOG.debug("Request to update Offering : {}", offeringDTO);
-        Offering offering = offeringMapper.toEntity(offeringDTO);
+        Offering offering = offeringRepository
+            .findByOfferingIdAndBusinessId(offeringDTO.getId(), businessId)
+            .orElseThrow(() -> new EntityNotFoundException("Offering not found"));
+        assertCanEditOffering(offering, businessId);
+        BusinessEmployee originalEmployee = offering.getBusinessEmployee();
+        offeringMapper.partialUpdate(offering, offeringDTO);
+        offering.setBusinessEmployee(originalEmployee);
         offering = offeringRepository.save(offering);
         return offeringMapper.toDto(offering);
     }
@@ -87,19 +94,30 @@ public class OfferingServiceImpl implements OfferingService {
 
         // 3. Offering betöltése + ellenőrzés, hogy ugyanahhoz a businesshez tartozik
         Offering offering = offeringRepository
-            .findById(offeringDTO.getId())
+            .findByOfferingIdAndBusinessId(offeringDTO.getId(), businessId)
             .orElseThrow(() -> new GeneralException("Offering not found", "offering-not-found", HttpStatus.NOT_FOUND));
-
-        if (!offering.getBusinessEmployee().getBusiness().getId().equals(businessId)) {
-            throw new AuthorizationDeniedException("You cannot modify an offering in another business");
-        }
+        assertCanEditOffering(offering, businessId);
 
         // 4. Részleges frissítés
+        BusinessEmployee originalEmployee = offering.getBusinessEmployee();
         offeringMapper.partialUpdate(offering, offeringDTO);
+        offering.setBusinessEmployee(originalEmployee);
 
         // 5. Mentés + DTO vissza
         Offering saved = offeringRepository.save(offering);
         return Optional.of(offeringMapper.toDto(saved));
+    }
+
+    private void assertCanEditOffering(Offering offering, Long businessId) {
+        BusinessEmployee requester = businessEmployeeRepository
+            .findByUserLoginAndBusinessId(businessId)
+            .orElseThrow(() -> new AuthorizationDeniedException("You are not part of this business"));
+        if (
+            !Objects.equals(requester.getId(), offering.getBusinessEmployee().getId()) &&
+            !requester.hasPermission(hu.daniinc.reservation.domain.enumeration.BusinessPermission.EDIT_ALL_SERVICES)
+        ) {
+            throw new AuthorizationDeniedException("You cannot modify another employee's service");
+        }
     }
 
     @Override

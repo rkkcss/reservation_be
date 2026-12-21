@@ -61,6 +61,7 @@ public class BusinessEmployeeResource {
     //get business employees by business ID
     //    @RequiredBusinessPermission(BusinessPermission.VIEW_EMPLOYEES)
     @GetMapping("/employees")
+    @RequiredBusinessPermission(BusinessPermission.VIEW_EMPLOYEES)
     public ResponseEntity<List<BusinessEmployeeDTO>> getBusinessEmployees(@TenantBusiness Long businessId, Pageable pageable) {
         if (businessId == null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
@@ -73,26 +74,37 @@ public class BusinessEmployeeResource {
     }
 
     @GetMapping("/business/{businessId}/employee/{employeeId}")
-    public ResponseEntity<BusinessEmployeeDTO> getBusinessEmployee(@PathVariable Long businessId, @PathVariable Long employeeId) {
-        if (employeeId == null || businessId == null) {
+    @RequiredBusinessPermission(BusinessPermission.VIEW_EMPLOYEES)
+    public ResponseEntity<BusinessEmployeeDTO> getBusinessEmployee(
+        @PathVariable Long businessId,
+        @PathVariable Long employeeId,
+        @TenantBusiness Long tenantBusinessId
+    ) {
+        if (employeeId == null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
+        if (!java.util.Objects.equals(businessId, tenantBusinessId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
-        return ResponseEntity.status(HttpStatus.OK).body(businessEmployeeService.findByBusinessIdAndUserId(businessId, employeeId));
+        return ResponseEntity.status(HttpStatus.OK).body(businessEmployeeService.findByBusinessIdAndUserId(tenantBusinessId, employeeId));
     }
 
     //update business employee permissions
-    @RequiredBusinessPermission(value = BusinessPermission.MANAGE_EMPLOYEES, businessIdParam = "businessEmployeeId")
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_EMPLOYEES)
     @PatchMapping("/{businessEmployeeId}/permissions")
     public ResponseEntity<BusinessEmployeeDTO> updateBusinessEmployeePermissions(
         @PathVariable Long businessEmployeeId,
+        @TenantBusiness Long businessId,
         @RequestBody Set<BusinessPermission> permissions
     ) {
         if (businessEmployeeId == null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
 
-        return ResponseEntity.status(HttpStatus.OK).body(businessEmployeeService.updatePermissions(businessEmployeeId, permissions));
+        return ResponseEntity.status(HttpStatus.OK).body(
+            businessEmployeeService.updatePermissions(businessId, businessEmployeeId, permissions)
+        );
     }
 
     //return all the public employees
@@ -105,11 +117,16 @@ public class BusinessEmployeeResource {
     }
 
     @PatchMapping("/{employeeId}/status")
-    public ResponseEntity<BusinessEmployeeDTO> patchEmployeeStatus(@PathVariable Long employeeId, @RequestBody boolean status) {
+    @RequiredBusinessPermission(BusinessPermission.MANAGE_EMPLOYEES)
+    public ResponseEntity<BusinessEmployeeDTO> patchEmployeeStatus(
+        @PathVariable Long employeeId,
+        @TenantBusiness Long businessId,
+        @RequestBody boolean status
+    ) {
         if (employeeId == null) {
             LOG.debug("patchEmployeeStatus: employeeId is null");
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
-        return ResponseEntity.ok().body(businessEmployeeService.changeEmployeeStatus(employeeId, status));
+        return ResponseEntity.ok().body(businessEmployeeService.changeEmployeeStatus(businessId, employeeId, status));
     }
 }

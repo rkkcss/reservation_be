@@ -20,8 +20,11 @@ public interface WorkingHoursRepository extends JpaRepository<WorkingHours, Long
     )
     List<WorkingHours> findByBusinessUserLogin(@Param("businessId") Long businessId);
 
-    @Query("select w from WorkingHours w where w.businessEmployee.business.id = :businessId and w.businessEmployee.user.id = :employeeId")
+    @Query("select w from WorkingHours w where w.businessEmployee.business.id = :businessId and w.businessEmployee.id = :employeeId")
     Set<WorkingHours> findAllByBusinessAndEmployeeId(@Param("businessId") Long businessId, @Param("employeeId") Long employeeId);
+
+    @Query("select w from WorkingHours w where w.id = :id and w.businessEmployee.business.id = :businessId")
+    Optional<WorkingHours> findByIdAndBusinessId(@Param("id") Long id, @Param("businessId") Long businessId);
 
     @Query(
         "SELECT w FROM WorkingHours w WHERE w.businessEmployee.business.id = :businessId " +

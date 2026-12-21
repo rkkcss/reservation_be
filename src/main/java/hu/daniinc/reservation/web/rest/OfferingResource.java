@@ -94,8 +94,10 @@ public class OfferingResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SERVICES, BusinessPermission.EDIT_ALL_SERVICES })
     public ResponseEntity<OfferingDTO> updateOffering(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness final Long businessId,
         @Valid @RequestBody OfferingDTO offeringDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update Offering : {}, {}", id, offeringDTO);
@@ -106,11 +108,11 @@ public class OfferingResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!offeringRepository.existsById(id)) {
+        if (!offeringRepository.findByOfferingIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        offeringDTO = offeringService.update(offeringDTO);
+        offeringDTO = offeringService.update(offeringDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, offeringDTO.getId().toString()))
             .body(offeringDTO);

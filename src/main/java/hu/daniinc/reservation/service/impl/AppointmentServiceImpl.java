@@ -94,9 +94,36 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
-    public AppointmentDTO update(AppointmentDTO appointmentDTO) {
+    public AppointmentDTO update(AppointmentDTO appointmentDTO, Long businessId) {
         LOG.debug("Request to update Appointment : {}", appointmentDTO);
-        Appointment appointment = appointmentMapper.toEntity(appointmentDTO);
+        Appointment appointment = getAccessibleAppointment(appointmentDTO.getId(), businessId);
+
+        if (appointmentDTO.getOffering() != null && appointmentDTO.getOffering().getId() != null) {
+            appointment.setOffering(
+                offeringRepository
+                    .findByOfferingIdAndBusinessId(appointmentDTO.getOffering().getId(), businessId)
+                    .orElseThrow(() -> new EntityNotFoundException("Offering not found"))
+            );
+        }
+        if (appointmentDTO.getGuest() != null && appointmentDTO.getGuest().getId() != null) {
+            appointment.setGuest(
+                guestRepository
+                    .findByGuestIdAndBusinessId(appointmentDTO.getGuest().getId(), businessId)
+                    .orElseThrow(() -> new EntityNotFoundException("Guest not found"))
+            );
+        }
+        if (appointmentDTO.getBusinessEmployee() != null && appointmentDTO.getBusinessEmployee().getId() != null) {
+            BusinessEmployee targetEmployee = businessEmployeeRepository
+                .findByBusinessIdAndBusinessEmployeeId(businessId, appointmentDTO.getBusinessEmployee().getId())
+                .orElseThrow(() -> new EntityNotFoundException("Employee not found"));
+            assertEmployeeCanEdit(targetEmployee, businessId);
+            appointment.setBusinessEmployee(targetEmployee);
+        }
+
+        appointment.setStartDate(appointmentDTO.getStartDate());
+        appointment.setEndDate(appointmentDTO.getEndDate());
+        appointment.setNote(appointmentDTO.getNote());
+        appointment.setStatus(appointmentDTO.getStatus());
         appointment = appointmentRepository.save(appointment);
         return appointmentMapper.toDto(appointment);
     }
@@ -106,34 +133,60 @@ public class AppointmentServiceImpl implements AppointmentService {
     public Optional<AppointmentDTO> partialUpdate(UpdateAppointmentDTO dto, Long businessId) {
         LOG.debug("Request to partially update Appointment : {}", dto);
 
-        return appointmentRepository
-            .findById(dto.getId())
+        return Optional.of(getAccessibleAppointment(dto.getId(), businessId))
             .map(existingAppointment -> {
                 //update offering
-                offeringRepository.findByIdToLoggedInUser(dto.getOfferingId()).ifPresent(existingAppointment::setOffering);
+                if (dto.getOfferingId() != null) {
+                    existingAppointment.setOffering(
+                        offeringRepository
+                            .findByOfferingIdAndBusinessId(dto.getOfferingId(), businessId)
+                            .orElseThrow(() -> new GeneralException("Offering not found!", "offering-not-found", HttpStatus.NOT_FOUND))
+                    );
+                }
 
                 //update guest
-                Optional.ofNullable(dto.getGuestId())
-                    .flatMap(guestRepository::findById)
-                    .ifPresentOrElse(
-                        existingAppointment::setGuest, //if present -> set
-                        () -> existingAppointment.setGuest(null) // if not found or null -> set null
+                if (dto.getGuestId() != null) {
+                    existingAppointment.setGuest(
+                        guestRepository
+                            .findByGuestIdAndBusinessId(dto.getGuestId(), businessId)
+                            .orElseThrow(() -> new GeneralException("Guest not found!", "guest-not-found", HttpStatus.NOT_FOUND))
                     );
+                }
 
-                Optional.ofNullable(dto.getBusinessEmployeeId())
-                    .flatMap(employeeId -> businessEmployeeRepository.findByBusinessIdAndEmployeeId(businessId, employeeId))
-                    .ifPresentOrElse(existingAppointment::setBusinessEmployee, () -> {
-                        throw new GeneralException("Employee not found!", "business-employee-not-found", HttpStatus.NOT_FOUND);
-                    });
+                if (dto.getBusinessEmployeeId() != null) {
+                    BusinessEmployee targetEmployee = businessEmployeeRepository
+                        .findByBusinessIdAndBusinessEmployeeId(businessId, dto.getBusinessEmployeeId())
+                        .orElseThrow(() -> new GeneralException("Employee not found!", "business-employee-not-found", HttpStatus.NOT_FOUND)
+                        );
+                    assertEmployeeCanEdit(targetEmployee, businessId);
+                    existingAppointment.setBusinessEmployee(targetEmployee);
+                }
                 //rest
-                existingAppointment.setStartDate(dto.getStartDate());
-                existingAppointment.setEndDate(dto.getEndDate());
-                existingAppointment.setNote(dto.getNote());
-                existingAppointment.setStatus(dto.getStatus());
+                if (dto.getStartDate() != null) existingAppointment.setStartDate(dto.getStartDate());
+                if (dto.getEndDate() != null) existingAppointment.setEndDate(dto.getEndDate());
+                if (dto.getNote() != null) existingAppointment.setNote(dto.getNote());
+                if (dto.getStatus() != null) existingAppointment.setStatus(dto.getStatus());
                 return existingAppointment;
             })
             .map(appointmentRepository::save)
             .map(appointmentMapper::toDto);
+    }
+
+    private Appointment getAccessibleAppointment(Long appointmentId, Long businessId) {
+        Appointment appointment = appointmentRepository
+            .findByBusinessAndAppointmentId(businessId, appointmentId)
+            .orElseThrow(() -> new EntityNotFoundException("Appointment not found"));
+        assertEmployeeCanEdit(appointment.getBusinessEmployee(), businessId);
+        return appointment;
+    }
+
+    private void assertEmployeeCanEdit(BusinessEmployee target, Long businessId) {
+        BusinessEmployee requester = businessEmployeeRepository
+            .findByUserLoginAndBusinessId(businessId)
+            .orElseThrow(() -> new GeneralException("Employee not found", "employee-not-found", HttpStatus.FORBIDDEN));
+        if (!Objects.equals(requester.getId(), target.getId()) && !requester.hasPermission(BusinessPermission.EDIT_ALL_BOOKINGS)) {
+            throw new org.springframework.security.access.AccessDeniedException("You cannot modify another employee's appointment");
+        }
     }
 
     @Override
@@ -168,22 +221,17 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<AppointmentDTO> findOne(Long id) {
+    public Optional<AppointmentDTO> findOne(Long id, Long businessId) {
         LOG.debug("Request to get Appointment : {}", id);
-        return appointmentRepository.findById(id).map(appointmentMapper::toDto);
+        return Optional.of(appointmentMapper.toDto(getAccessibleAppointment(id, businessId)));
     }
 
     @Override
-    public void logicalDelete(Long id) {
+    public void logicalDelete(Long id, Long businessId) {
         LOG.debug("Request to delete Appointment : {}", id);
 
-        Appointment appointment = appointmentRepository
-            .findById(id)
-            .orElseThrow(() -> new EntityNotFoundException("Appointment not found with ID: " + id));
+        Appointment appointment = getAccessibleAppointment(id, businessId);
 
-        if (!appointmentRepository.isUserTheAppointmentOwnerById(id)) {
-            throw new RuntimeException("You are not the owner of this appointment");
-        }
         appointment.setStatus(AppointmentStatus.DELETED);
         appointmentRepository.save(appointment);
     }
@@ -304,10 +352,25 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Transactional
     public AppointmentDTO saveByOwner(Long employeeId, Long businessId, CreateAppointmentRequestDTO createAppointmentRequestDTO) {
         BusinessEmployee employee = businessEmployeeRepository
-            .findByBusinessIdAndEmployeeId(businessId, employeeId)
+            .findByBusinessIdAndBusinessEmployeeIdForUpdate(businessId, employeeId)
             .orElseThrow(() -> new GeneralException("Employee not found!", "employee-not-found", HttpStatus.NOT_FOUND));
+        assertEmployeeCanEdit(employee, businessId);
 
         Appointment appointment = new Appointment();
+        if (
+            createAppointmentRequestDTO.getStartDate() == null ||
+            createAppointmentRequestDTO.getEndDate() == null ||
+            !createAppointmentRequestDTO.getEndDate().isAfter(createAppointmentRequestDTO.getStartDate()) ||
+            createAppointmentRequestDTO.getStartDate().isBefore(Instant.now())
+        ) {
+            throw new BadRequestAlertException("Invalid appointment interval", null, "appointment.invalid-interval");
+        }
+        assertNoAppointmentOverlap(
+            businessId,
+            employeeId,
+            createAppointmentRequestDTO.getStartDate(),
+            createAppointmentRequestDTO.getEndDate()
+        );
         appointment.setStartDate(createAppointmentRequestDTO.getStartDate());
         appointment.setEndDate(createAppointmentRequestDTO.getEndDate());
         appointment.setNote(createAppointmentRequestDTO.getNote());
@@ -315,13 +378,25 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.setCreatedDate(Instant.now());
 
         //set offering
-        offeringRepository.findByIdToBusiness(businessId, createAppointmentRequestDTO.getOfferingId()).ifPresent(appointment::setOffering);
+        appointment.setOffering(
+            offeringRepository
+                .findByIdToBusiness(businessId, createAppointmentRequestDTO.getOfferingId())
+                .orElseThrow(() -> new GeneralException("Offering not found!", "offering-not-found", HttpStatus.NOT_FOUND))
+        );
 
         //set status
         appointment.setStatus(createAppointmentRequestDTO.getStatus());
 
         //set guest
-        Optional.ofNullable(createAppointmentRequestDTO.getGuestId()).flatMap(guestRepository::findById).ifPresent(appointment::setGuest);
+        appointment.setGuest(
+            Optional.ofNullable(createAppointmentRequestDTO.getGuestId())
+                .map(id ->
+                    guestRepository
+                        .findByGuestIdAndBusinessId(id, businessId)
+                        .orElseThrow(() -> new EntityNotFoundException("Guest not found"))
+                )
+                .orElseThrow(() -> new BadRequestAlertException("Guest is required", null, "guest.required"))
+        );
 
         appointment.setModifierToken(UUID.randomUUID().toString());
 
@@ -350,7 +425,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         // 3. Alkalmazott létezésének ellenőrzése
         BusinessEmployee employee = businessEmployeeRepository
-            .findByBusinessIdAndEmployeeId(businessId, employeeId)
+            .findByBusinessIdAndBusinessEmployeeIdForUpdate(businessId, employeeId)
             .orElseThrow(() -> new EntityNotFoundException("Employee not found"));
 
         // 4. Szabad hely ellenőrzése (átadjuk a kinyert zónát)
@@ -436,6 +511,17 @@ public class AppointmentServiceImpl implements AppointmentService {
             )
         );
         return appointmentMapper.toDto(savedAppointment);
+    }
+
+    private void assertNoAppointmentOverlap(Long businessId, Long employeeId, Instant start, Instant end) {
+        boolean overlaps = appointmentRepository
+            .findByBusinessIdAndEmployeeIdAndDateRange(businessId, employeeId, start, end)
+            .stream()
+            .filter(appointment -> appointment.getStatus() != AppointmentStatus.CANCELLED)
+            .anyMatch(appointment -> start.isBefore(appointment.getEndDate()) && end.isAfter(appointment.getStartDate()));
+        if (overlaps) {
+            throw new BadRequestAlertException("Appointment is reserved!", null, "appointment.reserved");
+        }
     }
 
     //get and appointment by guest name and appointment ID
@@ -561,7 +647,10 @@ public class AppointmentServiceImpl implements AppointmentService {
             dayEnd
         );
 
-        boolean overlaps = appointments.stream().anyMatch(a -> slotStart.isBefore(a.getEndDate()) && slotEnd.isAfter(a.getStartDate()));
+        boolean overlaps = appointments
+            .stream()
+            .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED)
+            .anyMatch(a -> slotStart.isBefore(a.getEndDate()) && slotEnd.isAfter(a.getStartDate()));
 
         if (overlaps) {
             LOG.debug("Slot overlaps with existing appointment for employee {}", employeeId);

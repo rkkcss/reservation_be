@@ -22,4 +22,8 @@ public interface OfferingMapper extends EntityMapper<OfferingDTO, Offering> {
     @Mapping(target = "user.lastName", source = "user.lastName")
     @Mapping(target = "user.fullName", source = "user.fullName")
     BusinessEmployeeDTO businessEmployeeToDto(BusinessEmployee businessEmployee);
+
+    @Mapping(target = "businessEmployee", ignore = true)
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void partialUpdate(@MappingTarget Offering entity, OfferingDTO dto);
 }

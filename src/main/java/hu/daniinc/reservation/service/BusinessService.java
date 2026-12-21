@@ -30,7 +30,7 @@ public interface BusinessService {
      * @param businessDTO the entity to update.
      * @return the persisted entity.
      */
-    BusinessDTO update(BusinessDTO businessDTO);
+    BusinessDTO update(BusinessDTO businessDTO, Long businessId);
 
     /**
      * Partially updates a business.
@@ -38,7 +38,7 @@ public interface BusinessService {
      * @param businessDTO the entity to update partially.
      * @return the persisted entity.
      */
-    Optional<BusinessDTO> partialUpdate(BusinessDTO businessDTO);
+    Optional<BusinessDTO> partialUpdate(BusinessDTO businessDTO, Long businessId);
 
     /**
      * Get all the businesses.
@@ -65,7 +65,7 @@ public interface BusinessService {
 
     BusinessDTO getBusinessByLoggedInUser(Long businessId);
 
-    void changeBusinessLogo(String logo);
+    void changeBusinessLogo(String logo, Long businessId);
 
     void changeBusinessThemeById(Long businessId, BusinessTheme theme);
 

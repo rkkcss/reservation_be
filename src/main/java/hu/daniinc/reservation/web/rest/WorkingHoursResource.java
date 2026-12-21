@@ -62,13 +62,16 @@ public class WorkingHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
-    public ResponseEntity<WorkingHoursDTO> createWorkingHours(@Valid @RequestBody WorkingHoursDTO workingHoursDTO)
-        throws URISyntaxException {
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
+    public ResponseEntity<WorkingHoursDTO> createWorkingHours(
+        @TenantBusiness Long businessId,
+        @Valid @RequestBody WorkingHoursDTO workingHoursDTO
+    ) throws URISyntaxException {
         LOG.debug("REST request to save WorkingHours : {}", workingHoursDTO);
         if (workingHoursDTO.getId() != null) {
             throw new BadRequestAlertException("A new workingHours cannot already have an ID", ENTITY_NAME, "idexists");
         }
-        workingHoursDTO = workingHoursService.save(workingHoursDTO);
+        workingHoursDTO = workingHoursService.save(workingHoursDTO, businessId);
         return ResponseEntity.created(new URI("/api/working-hours/" + workingHoursDTO.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(applicationName, true, ENTITY_NAME, workingHoursDTO.getId().toString()))
             .body(workingHoursDTO);
@@ -85,8 +88,10 @@ public class WorkingHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
     public ResponseEntity<WorkingHoursDTO> updateWorkingHours(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness Long businessId,
         @Valid @RequestBody WorkingHoursDTO workingHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update WorkingHours : {}, {}", id, workingHoursDTO);
@@ -97,11 +102,11 @@ public class WorkingHoursResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!workingHoursRepository.existsById(id)) {
+        if (!workingHoursRepository.findByIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        workingHoursDTO = workingHoursService.update(workingHoursDTO);
+        workingHoursDTO = workingHoursService.update(workingHoursDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, workingHoursDTO.getId().toString()))
             .body(workingHoursDTO);
@@ -119,8 +124,10 @@ public class WorkingHoursResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
     public ResponseEntity<WorkingHoursDTO> partialUpdateWorkingHours(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness Long businessId,
         @NotNull @RequestBody WorkingHoursDTO workingHoursDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to partial update WorkingHours partially : {}, {}", id, workingHoursDTO);
@@ -131,11 +138,11 @@ public class WorkingHoursResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!workingHoursRepository.existsById(id)) {
+        if (!workingHoursRepository.findByIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        Optional<WorkingHoursDTO> result = workingHoursService.partialUpdate(workingHoursDTO);
+        Optional<WorkingHoursDTO> result = workingHoursService.partialUpdate(workingHoursDTO, businessId);
 
         return ResponseUtil.wrapOrNotFound(
             result,
@@ -150,9 +157,10 @@ public class WorkingHoursResource {
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteWorkingHours(@PathVariable("id") Long id) {
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_SCHEDULE, BusinessPermission.EDIT_ALL_SCHEDULES })
+    public ResponseEntity<Void> deleteWorkingHours(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to delete WorkingHours : {}", id);
-        workingHoursService.delete(id);
+        workingHoursService.delete(id, businessId);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id.toString()))
             .build();

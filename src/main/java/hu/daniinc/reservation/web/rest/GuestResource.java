@@ -85,6 +85,7 @@ public class GuestResource {
     @PutMapping("/{id}")
     public ResponseEntity<GuestDTO> updateGuest(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness final Long businessId,
         @Valid @RequestBody GuestDTO guestDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update Guest : {}, {}", id, guestDTO);
@@ -95,11 +96,11 @@ public class GuestResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!guestRepository.existsById(id)) {
+        if (!guestRepository.findByGuestIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        guestDTO = guestService.update(guestDTO);
+        guestDTO = guestService.update(guestDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, guestDTO.getId().toString()))
             .body(guestDTO);
@@ -119,6 +120,7 @@ public class GuestResource {
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
     public ResponseEntity<GuestDTO> partialUpdateGuest(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness final Long businessId,
         @NotNull @RequestBody GuestDTO guestDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to partial update Guest partially : {}, {}", id, guestDTO);
@@ -129,11 +131,11 @@ public class GuestResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!guestRepository.existsById(id)) {
+        if (!guestRepository.findByGuestIdAndBusinessId(id, businessId).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        Optional<GuestDTO> result = guestService.partialUpdate(guestDTO);
+        Optional<GuestDTO> result = guestService.partialUpdate(guestDTO, businessId);
 
         return ResponseUtil.wrapOrNotFound(
             result,
@@ -152,10 +154,14 @@ public class GuestResource {
     public ResponseEntity<List<GuestDTO>> getAllGuests(
         @ParameterObject Pageable pageable,
         @PathVariable(value = "businessId") Long businessId,
+        @TenantBusiness Long tenantBusinessId,
         @RequestParam(name = "filter", required = false) String filter,
         @RequestParam(name = "employeeSearchParam") String employeeSearchParam
     ) {
-        LOG.debug("REST request to get a page of Guests for business: {}", businessId);
+        if (!Objects.equals(businessId, tenantBusinessId)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
+        }
+        LOG.debug("REST request to get a page of Guests for business: {}", tenantBusinessId);
         Long employeeId = null;
         if (!"all".equalsIgnoreCase(employeeSearchParam)) {
             try {
@@ -164,7 +170,7 @@ public class GuestResource {
                 LOG.warn("Invalid employeeSearchParam: {}, defaulting to 'all'", employeeSearchParam);
             }
         }
-        Page<GuestDTO> page = guestService.findAllWithSpecs(businessId, filter, employeeId, pageable);
+        Page<GuestDTO> page = guestService.findAllWithSpecs(tenantBusinessId, filter, employeeId, pageable);
 
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
 
@@ -191,18 +197,25 @@ public class GuestResource {
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteGuest(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> deleteGuest(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to delete Guest : {}", id);
-        guestService.delete(id);
+        guestService.delete(id, businessId);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id.toString()))
             .build();
     }
 
     @GetMapping("/business/{businessId}/search")
-    public ResponseEntity<List<GuestDTO>> searchGuests(@PathVariable("businessId") Long businessId, @RequestParam String searchString) {
+    public ResponseEntity<List<GuestDTO>> searchGuests(
+        @PathVariable("businessId") Long businessId,
+        @TenantBusiness Long tenantBusinessId,
+        @RequestParam String searchString
+    ) {
+        if (!Objects.equals(businessId, tenantBusinessId)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Business access denied");
+        }
         LOG.debug("REST request to search Guests : {}", searchString);
-        return ResponseEntity.status(HttpStatus.OK).body(guestService.findAllBySearchString(businessId, searchString));
+        return ResponseEntity.status(HttpStatus.OK).body(guestService.findAllBySearchString(tenantBusinessId, searchString));
     }
 
     @GetMapping("/{id}/statistics")

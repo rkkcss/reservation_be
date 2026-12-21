@@ -2,6 +2,7 @@ package hu.daniinc.reservation.service.impl;
 
 import hu.daniinc.reservation.domain.BusinessEmployee;
 import hu.daniinc.reservation.domain.WorkingHours;
+import hu.daniinc.reservation.domain.enumeration.BusinessPermission;
 import hu.daniinc.reservation.repository.BusinessEmployeeRepository;
 import hu.daniinc.reservation.repository.BusinessRepository;
 import hu.daniinc.reservation.repository.WorkingHoursRepository;
@@ -51,28 +52,40 @@ public class WorkingHoursServiceImpl implements WorkingHoursService {
     }
 
     @Override
-    public WorkingHoursDTO save(WorkingHoursDTO workingHoursDTO) {
+    public WorkingHoursDTO save(WorkingHoursDTO workingHoursDTO, Long businessId) {
         LOG.debug("Request to save WorkingHours : {}", workingHoursDTO);
         WorkingHours workingHours = workingHoursMapper.toEntity(workingHoursDTO);
+        workingHours.setBusinessEmployee(
+            businessEmployeeRepository
+                .findByUserLoginAndBusinessId(businessId)
+                .orElseThrow(() -> new GeneralException("Employee not found!", "employee-not-found", HttpStatus.NOT_FOUND))
+        );
         workingHours = workingHoursRepository.save(workingHours);
         return workingHoursMapper.toDto(workingHours);
     }
 
     @Override
-    public WorkingHoursDTO update(WorkingHoursDTO workingHoursDTO) {
+    public WorkingHoursDTO update(WorkingHoursDTO workingHoursDTO, Long businessId) {
         LOG.debug("Request to update WorkingHours : {}", workingHoursDTO);
-        WorkingHours workingHours = workingHoursMapper.toEntity(workingHoursDTO);
+        WorkingHours workingHours = workingHoursRepository
+            .findByIdAndBusinessId(workingHoursDTO.getId(), businessId)
+            .orElseThrow(() -> new GeneralException("Working hours not found!", "working-hours-not-found", HttpStatus.NOT_FOUND));
+        assertCanEdit(workingHours.getBusinessEmployee(), businessId);
+        workingHours.setDayOfWeek(workingHoursDTO.getDayOfWeek());
+        workingHours.setStartTime(workingHoursDTO.getStartTime());
+        workingHours.setEndTime(workingHoursDTO.getEndTime());
         workingHours = workingHoursRepository.save(workingHours);
         return workingHoursMapper.toDto(workingHours);
     }
 
     @Override
-    public Optional<WorkingHoursDTO> partialUpdate(WorkingHoursDTO workingHoursDTO) {
+    public Optional<WorkingHoursDTO> partialUpdate(WorkingHoursDTO workingHoursDTO, Long businessId) {
         LOG.debug("Request to partially update WorkingHours : {}", workingHoursDTO);
 
         return workingHoursRepository
-            .findById(workingHoursDTO.getId())
+            .findByIdAndBusinessId(workingHoursDTO.getId(), businessId)
             .map(existingWorkingHours -> {
+                assertCanEdit(existingWorkingHours.getBusinessEmployee(), businessId);
                 workingHoursMapper.partialUpdate(existingWorkingHours, workingHoursDTO);
 
                 return existingWorkingHours;
@@ -90,15 +103,19 @@ public class WorkingHoursServiceImpl implements WorkingHoursService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<WorkingHoursDTO> findOne(Long id) {
+    public Optional<WorkingHoursDTO> findOne(Long id, Long businessId) {
         LOG.debug("Request to get WorkingHours : {}", id);
-        return workingHoursRepository.findById(id).map(workingHoursMapper::toDto);
+        return workingHoursRepository.findByIdAndBusinessId(id, businessId).map(workingHoursMapper::toDto);
     }
 
     @Override
-    public void delete(Long id) {
+    public void delete(Long id, Long businessId) {
         LOG.debug("Request to delete WorkingHours : {}", id);
-        workingHoursRepository.deleteById(id);
+        WorkingHours hours = workingHoursRepository
+            .findByIdAndBusinessId(id, businessId)
+            .orElseThrow(() -> new GeneralException("Working hours not found!", "working-hours-not-found", HttpStatus.NOT_FOUND));
+        assertCanEdit(hours.getBusinessEmployee(), businessId);
+        workingHoursRepository.delete(hours);
     }
 
     @Override
@@ -122,8 +139,9 @@ public class WorkingHoursServiceImpl implements WorkingHoursService {
         existingHours.stream().filter(hour -> !newHourIds.contains(hour.getId())).forEach(workingHoursRepository::delete);
 
         BusinessEmployee employee = businessEmployeeRepository
-            .findByEmployeeId(employeeId)
+            .findByBusinessIdAndBusinessEmployeeId(businessId, employeeId)
             .orElseThrow(() -> new GeneralException("Employee not found!", "employee-not-found", HttpStatus.NOT_FOUND));
+        assertCanEdit(employee, businessId);
 
         // Process each DTO
         for (WorkingHoursDTO dto : newHours) {
@@ -151,6 +169,15 @@ public class WorkingHoursServiceImpl implements WorkingHoursService {
         }
 
         return null;
+    }
+
+    private void assertCanEdit(BusinessEmployee target, Long businessId) {
+        BusinessEmployee requester = businessEmployeeRepository
+            .findByUserLoginAndBusinessId(businessId)
+            .orElseThrow(() -> new GeneralException("Employee not found!", "employee-not-found", HttpStatus.FORBIDDEN));
+        if (!Objects.equals(requester.getId(), target.getId()) && !requester.hasPermission(BusinessPermission.EDIT_ALL_SCHEDULES)) {
+            throw new org.springframework.security.access.AccessDeniedException("You cannot modify another employee's schedule");
+        }
     }
 
     //return all the working hours by businessId -> logged in user

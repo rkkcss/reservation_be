@@ -108,8 +108,10 @@ public class AppointmentResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_BOOKINGS, BusinessPermission.EDIT_ALL_BOOKINGS })
     public ResponseEntity<AppointmentDTO> updateAppointment(
         @PathVariable(value = "id", required = false) final Long id,
+        @TenantBusiness final Long businessId,
         @Valid @RequestBody AppointmentDTO appointmentDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to update Appointment : {}, {}", id, appointmentDTO);
@@ -120,11 +122,11 @@ public class AppointmentResource {
             throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
         }
 
-        if (!appointmentRepository.existsById(id)) {
+        if (!appointmentRepository.findByBusinessAndAppointmentId(businessId, id).isPresent()) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
-        appointmentDTO = appointmentService.update(appointmentDTO);
+        appointmentDTO = appointmentService.update(appointmentDTO, businessId);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, appointmentDTO.getId().toString()))
             .body(appointmentDTO);
@@ -191,9 +193,10 @@ public class AppointmentResource {
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the appointmentDTO, or with status {@code 404 (Not Found)}.
      */
     @GetMapping("/{id}")
-    public ResponseEntity<AppointmentDTO> getAppointment(@PathVariable("id") Long id) {
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_BOOKINGS, BusinessPermission.EDIT_ALL_BOOKINGS })
+    public ResponseEntity<AppointmentDTO> getAppointment(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to get Appointment : {}", id);
-        Optional<AppointmentDTO> appointmentDTO = appointmentService.findOne(id);
+        Optional<AppointmentDTO> appointmentDTO = appointmentService.findOne(id, businessId);
         return ResponseUtil.wrapOrNotFound(appointmentDTO);
     }
 
@@ -204,9 +207,10 @@ public class AppointmentResource {
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
      */
     @PostMapping("/{id}")
-    public ResponseEntity<Void> deleteAppointment(@PathVariable("id") Long id) {
+    @RequiredBusinessPermission({ BusinessPermission.EDIT_OWN_BOOKINGS, BusinessPermission.EDIT_ALL_BOOKINGS })
+    public ResponseEntity<Void> deleteAppointment(@PathVariable("id") Long id, @TenantBusiness Long businessId) {
         LOG.debug("REST request to delete Appointment : {}", id);
-        appointmentService.logicalDelete(id);
+        appointmentService.logicalDelete(id, businessId);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id.toString()))
             .build();
