@@ -18,6 +18,10 @@ logging:
     tech.jhipster: DEBUG
     org.hibernate.SQL: DEBUG
     hu.daniinc.reservation: DEBUG
+stripe:
+  app-url: ${STRIPE_APP_URL:http://localhost:5173}
+  secret-key: ${STRIPE_SECRET_KEY}
+  webhook-secret: ${STRIPE_WEBHOOK_SECRET}
 spring:
   security:
     oauth2:
