@@ -15,7 +15,9 @@ public interface SubscriptionService {
     /** Stripe webhook: a Stripe állapotának átvezetése az adatbázisba. */
     void syncFromStripe(com.stripe.model.Subscription stripeSubscription);
 
-    void handleCheckoutCompleted(Session session);
+    void handleCheckoutCompleted(Session session) throws com.stripe.exception.StripeException;
 
     void handlePaymentFailed(Invoice invoice);
+
+    void reconcileFromStripe(Long businessId) throws com.stripe.exception.StripeException;
 }

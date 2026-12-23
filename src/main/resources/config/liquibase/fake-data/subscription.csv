@@ -1,2 +1,2 @@
-id;business_id;plan_id;stripe_subscription_id;status;current_period_end;cancel_at_period_end;created_date;modified_date;created_by
-1;1;1;;ACTIVE;;False;2026-12-08 00:00:00;2026-12-08 00:00:00;system
+business_id;plan_id;stripe_subscription_id;status;current_period_end;cancel_at_period_end;created_date;modified_date;created_by
+1;1;;ACTIVE;;False;2026-12-08 00:00:00;2026-12-08 00:00:00;system

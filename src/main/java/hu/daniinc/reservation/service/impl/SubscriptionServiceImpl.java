@@ -10,6 +10,7 @@ import hu.daniinc.reservation.repository.BusinessRepository;
 import hu.daniinc.reservation.repository.PlanRepository;
 import hu.daniinc.reservation.repository.SubscriptionRepository;
 import hu.daniinc.reservation.service.SubscriptionService;
+import com.stripe.param.SubscriptionListParams;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,18 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     public Subscription createFreeSubscription(Business business) {
+        Subscription existing = subscriptionRepository
+            .findCurrent(
+                business.getId(),
+                List.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING, SubscriptionStatus.PAST_DUE)
+            )
+            .stream()
+            .findFirst()
+            .orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+
         Plan freePlan = planRepository
             .findByCode("FREE")
             .orElseThrow(() -> new IllegalStateException("Hiányzik a FREE alapcsomag az adatbázisból."));
@@ -47,29 +60,43 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public Subscription getCurrent(Long businessId) {
-        return subscriptionRepository
+        Subscription current = subscriptionRepository
             .findCurrent(businessId, List.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING, SubscriptionStatus.PAST_DUE))
             .stream()
             .findFirst()
-            .orElseThrow(() -> new IllegalStateException("Nincs előfizetés a businesshez: " + businessId));
+            .orElse(null);
+
+        if (current != null) {
+            return current;
+        }
+
+        Business business = businessRepository.findById(businessId)
+            .orElseThrow(() -> new IllegalStateException("Ismeretlen business: " + businessId));
+        return createFreeSubscription(business);
     }
 
     @Override
-    public void handleCheckoutCompleted(Session session) {
+    public void handleCheckoutCompleted(Session session) throws com.stripe.exception.StripeException {
         if (session.getClientReferenceId() == null || session.getCustomer() == null) {
             return;
         }
         Long businessId = Long.parseLong(session.getClientReferenceId());
-        businessRepository
-            .findById(businessId)
-            .ifPresent(business -> {
-                if (business.getStripeCustomerId() == null) {
-                    business.setStripeCustomerId(session.getCustomer());
-                    businessRepository.save(business);
-                }
-            });
+        Business business = businessRepository.findById(businessId).orElse(null);
+        if (business == null) {
+            return;
+        }
+        if (business.getStripeCustomerId() == null) {
+            business.setStripeCustomerId(session.getCustomer());
+            businessRepository.save(business);
+        }
+
+        if (session.getSubscription() != null) {
+            com.stripe.model.Subscription stripeSubscription =
+                com.stripe.model.Subscription.retrieve(session.getSubscription());
+            syncFromStripe(stripeSubscription);
+        }
     }
 
     @Override
@@ -107,6 +134,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             localSub.setPlan(freePlan);
             localSub.setStatus(SubscriptionStatus.ACTIVE);
             localSub.setStripeSubscriptionId(null);
+            localSub.setCancelAtPeriodEnd(false);
+            localSub.setCurrentPeriodEnd(null);
         } else {
             String priceId = stripeSub.getItems().getData().get(0).getPrice().getId();
             Plan plan = planRepository
@@ -116,6 +145,13 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             localSub.setPlan(plan);
             localSub.setStatus(mappedStatus);
             localSub.setStripeSubscriptionId(stripeSub.getId());
+            localSub.setCancelAtPeriodEnd(stripeSub.getCancelAtPeriodEnd() != null && stripeSub.getCancelAtPeriodEnd());
+            if (stripeSub.getItems() != null && !stripeSub.getItems().getData().isEmpty()) {
+                Long periodEnd = stripeSub.getItems().getData().get(0).getCurrentPeriodEnd();
+                if (periodEnd != null) {
+                    localSub.setCurrentPeriodEnd(Instant.ofEpochSecond(periodEnd));
+                }
+            }
         }
 
         subscriptionRepository.save(localSub);
@@ -133,6 +169,36 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 sub.setStatus(SubscriptionStatus.PAST_DUE);
                 subscriptionRepository.save(sub);
             });
+    }
+
+    @Override
+    public void reconcileFromStripe(Long businessId) throws com.stripe.exception.StripeException {
+        Business business = businessRepository.findById(businessId)
+            .orElseThrow(() -> new IllegalStateException("Ismeretlen business: " + businessId));
+        if (business.getStripeCustomerId() == null) {
+            return;
+        }
+
+        SubscriptionListParams params = SubscriptionListParams.builder()
+            .setCustomer(business.getStripeCustomerId())
+            .setStatus(SubscriptionListParams.Status.ALL)
+            .setLimit(100L)
+            .build();
+        java.util.List<com.stripe.model.Subscription> subscriptions =
+            com.stripe.model.Subscription.list(params).getData();
+
+        com.stripe.model.Subscription activeSubscription = subscriptions.stream()
+            .filter(subscription -> !"canceled".equals(subscription.getStatus()))
+            .findFirst()
+            .orElse(null);
+        if (activeSubscription != null) {
+            syncFromStripe(activeSubscription);
+        } else if (!subscriptions.isEmpty()) {
+            syncFromStripe(subscriptions.get(0));
+        } else {
+            Subscription free = createFreeSubscription(business);
+            subscriptionRepository.save(free);
+        }
     }
 
     private String extractSubscriptionId(Invoice invoice) {

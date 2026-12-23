@@ -80,3 +80,12 @@ Run the smallest relevant test first, then compile or verify if the change affec
 - Treat subscription and webhook updates transactionally and make event handling idempotent.
 - Preserve `SubscriptionStatus` and plan-limit semantics.
 - Billing and Stripe session endpoints must resolve the business with `@TenantBusiness`, require `MANAGE_BUSINESS_SETTINGS`, and must not accept a caller-controlled business ID.
+
+## Stripe Webhooks
+
+- The public `/api/webhooks/stripe` route is signature-protected; do not add tenant permission annotations or require a session, and do not expose it through the normal authenticated API flow.
+- Verify the raw request payload and `Stripe-Signature` header with `Webhook.constructEvent`; return `400` for invalid signatures and `500` for processing failures.
+- Keep webhook event dispatch in `StripeWebhookController`; keep subscription, customer, invoice, and plan mutations in `SubscriptionService`/`SubscriptionServiceImpl`.
+- Resolve webhook-only business ownership from trusted Stripe identifiers or Stripe objects, never from caller-provided request bodies or mutable route parameters.
+- Every event handler must be safe for replay: re-fetch or reconcile state when needed, avoid duplicate subscription records, and preserve the FREE plan fallback semantics.
+- Add focused webhook tests for signature verification, supported event types, deserialization failures, unknown Stripe customers/prices, and replayed events.

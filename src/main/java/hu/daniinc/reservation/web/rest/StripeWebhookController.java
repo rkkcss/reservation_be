@@ -51,7 +51,7 @@ public class StripeWebhookController {
                 });
 
             switch (event.getType()) {
-                case "checkout.session.completed" -> {
+                case "checkout.session.completed", "checkout.session.async_payment_succeeded" -> {
                     if (stripeObject instanceof Session session) {
                         subscriptionService.handleCheckoutCompleted(session);
                     }

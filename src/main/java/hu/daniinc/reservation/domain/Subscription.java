@@ -26,6 +26,8 @@ public class Subscription {
 
     Instant currentPeriodEnd;
     boolean cancelAtPeriodEnd;
+
+    @Column(name = "created_date", updatable = false)
     Instant createdAt = Instant.now();
 
     public Long getId() {

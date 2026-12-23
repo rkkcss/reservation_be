@@ -8,7 +8,7 @@
 
   <changeSet id="20261208-1-create-plan" author="dani">
     <createTable tableName="plan">
-      <column name="id" type="BIGINT">
+      <column name="id" type="BIGINT" autoIncrement="true">
         <constraints primaryKey="true" nullable="false"/>
       </column>
       <column name="code" type="VARCHAR(50)">
@@ -41,6 +41,10 @@
     </createTable>
   </changeSet>
 
+  <changeSet id="20261222-2-plan-id-auto-increment" author="dani">
+    <addAutoIncrement tableName="plan" columnName="id" columnDataType="BIGINT"/>
+  </changeSet>
+
   <!-- Faker data -->
   <changeSet id="20261208-1-data" author="dani" context="faker">
     <loadData
@@ -48,7 +52,6 @@
       separator=";"
       tableName="plan"
       usePreparedStatements="true">
-      <column name="id" type="numeric"/>
       <column name="code" type="string"/>
       <column name="name" type="string"/>
       <column name="stripe_price_id" type="string"/>
@@ -59,6 +62,97 @@
       <column name="sms_reminders" type="boolean"/>
       <column name="active" type="boolean"/>
     </loadData>
+  </changeSet>
+
+  <changeSet id="20261221-3-update-existing-plan-data" author="dani">
+    <update tableName="plan">
+      <column name="name" value="Alap csomag"/>
+      <column name="stripe_price_id" valueComputed="NULL"/>
+      <column name="price_in_minor_units" valueNumeric="0"/>
+      <column name="currency" value="HUF"/>
+      <column name="max_providers" valueNumeric="2"/>
+      <column name="max_appointments_per_month" valueNumeric="0"/>
+      <column name="sms_reminders" valueBoolean="false"/>
+      <column name="active" valueBoolean="true"/>
+      <where>code = 'FREE'</where>
+    </update>
+
+    <update tableName="plan">
+      <column name="code" value="MEDIUM_MONTHLY"/>
+      <column name="name" value="Közepes csomag"/>
+      <column name="stripe_price_id" value="price_1UkReXEtB1YCf4uxjr36VQtI"/>
+      <column name="price_in_minor_units" valueNumeric="490000"/>
+      <column name="currency" value="HUF"/>
+      <column name="max_providers" valueNumeric="4"/>
+      <column name="max_appointments_per_month" valueNumeric="0"/>
+      <column name="sms_reminders" valueBoolean="true"/>
+      <column name="active" valueBoolean="true"/>
+      <where>code = 'PRO_MONTHLY'</where>
+    </update>
+  </changeSet>
+
+  <changeSet id="20261221-4-insert-medium-plan" author="dani">
+    <preConditions onFail="MARK_RAN">
+      <sqlCheck expectedResult="0">select count(*) from plan where code = 'MEDIUM_MONTHLY'</sqlCheck>
+    </preConditions>
+    <insert tableName="plan">
+      <column name="code" value="MEDIUM_MONTHLY"/>
+      <column name="name" value="Közepes csomag"/>
+      <column name="stripe_price_id" value="price_1UkReXEtB1YCf4uxjr36VQtI"/>
+      <column name="price_in_minor_units" valueNumeric="490000"/>
+      <column name="currency" value="HUF"/>
+      <column name="max_providers" valueNumeric="4"/>
+      <column name="max_appointments_per_month" valueNumeric="0"/>
+      <column name="sms_reminders" valueBoolean="true"/>
+      <column name="active" valueBoolean="true"/>
+    </insert>
+  </changeSet>
+
+  <changeSet id="20261221-5-insert-large-plan" author="dani">
+    <preConditions onFail="MARK_RAN">
+      <sqlCheck expectedResult="0">select count(*) from plan where code = 'LARGE_MONTHLY'</sqlCheck>
+    </preConditions>
+    <insert tableName="plan">
+      <column name="code" value="LARGE_MONTHLY"/>
+      <column name="name" value="Nagy csomag"/>
+      <column name="stripe_price_id"/>
+      <column name="price_in_minor_units" valueNumeric="990000"/>
+      <column name="currency" value="HUF"/>
+      <column name="max_providers" valueNumeric="0"/>
+      <column name="max_appointments_per_month" valueNumeric="0"/>
+      <column name="sms_reminders" valueBoolean="true"/>
+      <column name="active" valueBoolean="true"/>
+    </insert>
+  </changeSet>
+
+  <changeSet id="20261221-6-insert-free-plan" author="dani">
+    <preConditions onFail="MARK_RAN">
+      <sqlCheck expectedResult="0">select count(*) from plan where code = 'FREE'</sqlCheck>
+    </preConditions>
+    <insert tableName="plan">
+      <column name="code" value="FREE"/>
+      <column name="name" value="Alap csomag"/>
+      <column name="stripe_price_id"/>
+      <column name="price_in_minor_units" valueNumeric="0"/>
+      <column name="currency" value="HUF"/>
+      <column name="max_providers" valueNumeric="2"/>
+      <column name="max_appointments_per_month" valueNumeric="0"/>
+      <column name="sms_reminders" valueBoolean="false"/>
+      <column name="active" valueBoolean="true"/>
+    </insert>
+  </changeSet>
+
+  <changeSet id="20261222-4-plan-id-restart-after-max" author="dani">
+    <sql dbms="h2">
+      ALTER TABLE plan ALTER COLUMN id RESTART WITH (SELECT COALESCE(MAX(id), 0) + 1 FROM plan)
+    </sql>
+    <sql dbms="postgresql">
+      SELECT setval(
+        pg_get_serial_sequence('plan', 'id'),
+        COALESCE((SELECT MAX(id) FROM plan), 1),
+        (SELECT COUNT(*) > 0 FROM plan)
+      )
+    </sql>
   </changeSet>
 
 </databaseChangeLog>

@@ -24,7 +24,10 @@ public class PlanServiceImpl implements PlanService {
 
     @Override
     public Plan getByCode(String code) {
-        return planRepository.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Ismeretlen csomag: " + code));
+        String resolvedCode = "PRO_MONTHLY".equals(code) ? "MEDIUM_MONTHLY" : code;
+        return planRepository
+            .findByCode(resolvedCode)
+            .orElseThrow(() -> new IllegalArgumentException("Ismeretlen csomag: " + code));
     }
 
     @Override
