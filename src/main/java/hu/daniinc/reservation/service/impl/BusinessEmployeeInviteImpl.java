@@ -11,6 +11,7 @@ import hu.daniinc.reservation.repository.BusinessRepository;
 import hu.daniinc.reservation.repository.UserRepository;
 import hu.daniinc.reservation.service.BusinessEmployeeInviteService;
 import hu.daniinc.reservation.service.EmailService;
+import hu.daniinc.reservation.service.PlanLimitService;
 import hu.daniinc.reservation.service.UserService;
 import hu.daniinc.reservation.service.dto.BusinessEmployeeActivateDTO;
 import hu.daniinc.reservation.service.dto.BusinessEmployeeInviteDTO;
@@ -48,6 +49,7 @@ public class BusinessEmployeeInviteImpl implements BusinessEmployeeInviteService
     private final EmailService emailService;
     private final UserRepository userRepository;
     private final BusinessEmployeeRepository businessEmployeeRepository;
+    private final PlanLimitService planLimitService;
 
     public BusinessEmployeeInviteImpl(
         BusinessEmployeeInviteRepository businessEmployeeInviteRepository,
@@ -57,7 +59,8 @@ public class BusinessEmployeeInviteImpl implements BusinessEmployeeInviteService
         BusinessEmployeeInviteMapper businessEmployeeInviteMapper,
         EmailService emailService,
         UserRepository userRepository,
-        BusinessEmployeeRepository businessEmployeeRepository
+        BusinessEmployeeRepository businessEmployeeRepository,
+        PlanLimitService planLimitService
     ) {
         this.businessEmployeeInviteRepository = businessEmployeeInviteRepository;
         this.businessRepository = businessRepository;
@@ -66,11 +69,19 @@ public class BusinessEmployeeInviteImpl implements BusinessEmployeeInviteService
         this.emailService = emailService;
         this.userRepository = userRepository;
         this.businessEmployeeRepository = businessEmployeeRepository;
+        this.planLimitService = planLimitService;
     }
 
     @Override
     @Transactional
     public BusinessEmployeeInviteDTO inviteEmployee(Long businessId, BusinessEmployeeInviteDTO dto) {
+        if (!planLimitService.canAddProvider(businessId)) {
+            throw new GeneralException(
+                "Elérted a csomagod maximális szolgáltatói számát.",
+                "plan-provider-limit-reached",
+                HttpStatus.CONFLICT
+            );
+        }
         if (businessEmployeeInviteRepository.existsByEmailAndBusinessIdAndUsedFalse(dto.getEmail(), businessId)) {
             throw new BadRequestAlertException("Invitation exists!", ENTITY_NAME, "invalidBusinessEmployeeInvite");
         }
@@ -155,6 +166,16 @@ public class BusinessEmployeeInviteImpl implements BusinessEmployeeInviteService
         if (businessEmployeeInvite.isUsed()) {
             throw new GeneralException("Token already used", "used-token", HttpStatus.CONFLICT);
         }
+        if (businessEmployeeInvite.getExpiresAt().isBefore(Instant.now())) {
+            throw new GeneralException("Token expired", "expired-token", HttpStatus.GONE);
+        }
+        if (!planLimitService.canAddProvider(businessEmployeeInvite.getBusiness().getId())) {
+            throw new GeneralException(
+                "Elérted a csomagod maximális szolgáltatói számát.",
+                "plan-provider-limit-reached",
+                HttpStatus.CONFLICT
+            );
+        }
 
         if (!businessEmployeeInvite.getEmail().equalsIgnoreCase(managedUserVM.getEmail())) {
             throw new GeneralException("Invalid email", "invitation-not-yours", HttpStatus.BAD_REQUEST);
@@ -174,6 +195,13 @@ public class BusinessEmployeeInviteImpl implements BusinessEmployeeInviteService
         }
 
         BusinessEmployeeInvite invite = validateToken(token);
+        if (!planLimitService.canAddProvider(invite.getBusiness().getId())) {
+            throw new GeneralException(
+                "Elérted a csomagod maximális szolgáltatói számát.",
+                "plan-provider-limit-reached",
+                HttpStatus.CONFLICT
+            );
+        }
 
         if (!invite.getEmail().equalsIgnoreCase(loggedInUser.get().getEmail())) {
             throw new GeneralException("Invitation is not yours", "invitation-not-yours", HttpStatus.BAD_REQUEST);

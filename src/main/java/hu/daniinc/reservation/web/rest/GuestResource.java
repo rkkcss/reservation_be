@@ -246,33 +246,4 @@ public class GuestResource {
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
-
-    @GetMapping("/{id}/statistics")
-    public ResponseEntity<GuestStatisticDTO> getGuestStatistics(@PathVariable("id") Long guestId, @TenantBusiness Long businessId) {
-        GuestStatisticDTO result = guestService.getGuestStatistic(guestId, businessId);
-        return ResponseEntity.ok(result);
-    }
-
-    @GetMapping("/{guestId}/next-appointment")
-    public ResponseEntity<AppointmentDTO> getNextAppointment(@PathVariable Long guestId, @TenantBusiness Long businessId) {
-        AppointmentDTO nextAppointment = guestService.findNextAppointmentForGuest(businessId, guestId);
-
-        if (nextAppointment == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(nextAppointment);
-    }
-
-    @GetMapping("/{guestId}/appointments")
-    public ResponseEntity<List<AppointmentDTO>> getAllAppointments(
-        Pageable pageable,
-        @PathVariable Long guestId,
-        @TenantBusiness Long businessId
-    ) {
-        Page<AppointmentDTO> page = guestService.findAllByGuestId(guestId, businessId, pageable);
-
-        HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
-        return ResponseEntity.ok().headers(headers).body(page.getContent());
-    }
 }

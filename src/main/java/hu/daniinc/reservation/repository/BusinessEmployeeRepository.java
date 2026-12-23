@@ -45,6 +45,12 @@ public interface BusinessEmployeeRepository extends JpaRepository<BusinessEmploy
     @Query("select be from BusinessEmployee be where be.business.id = :businessId")
     Page<BusinessEmployee> findAllByBusinessId(Long businessId, Pageable pageable);
 
+    @Query(
+        "select count(be) from BusinessEmployee be where be.business.id = :businessId " +
+        "and be.status <> 'DELETED' and be.status <> 'INACTIVE'"
+    )
+    long countActiveByBusinessId(@Param("businessId") Long businessId);
+
     //find business Employee by business Id and employee (user) id
     @Query("select be from BusinessEmployee be where be.business.id = :businessId and be.user.id = :employeeId")
     Optional<BusinessEmployee> findByBusinessIdAndEmployeeId(Long businessId, Long employeeId);

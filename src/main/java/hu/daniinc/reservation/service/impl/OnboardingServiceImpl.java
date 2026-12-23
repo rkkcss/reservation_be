@@ -3,6 +3,9 @@ package hu.daniinc.reservation.service.impl;
 import hu.daniinc.reservation.domain.Business;
 import hu.daniinc.reservation.domain.BusinessEmployee;
 import hu.daniinc.reservation.domain.User;
+import hu.daniinc.reservation.domain.enumeration.BasicEntityStatus;
+import hu.daniinc.reservation.domain.enumeration.BusinessPermissionHandler;
+import hu.daniinc.reservation.domain.enumeration.BusinessRole;
 import hu.daniinc.reservation.domain.enumeration.BusinessTheme;
 import hu.daniinc.reservation.domain.enumeration.OnboardingSteps;
 import hu.daniinc.reservation.repository.BusinessEmployeeRepository;
@@ -36,6 +39,7 @@ public class OnboardingServiceImpl implements OnboardingService {
     private final WorkingHoursService workingHoursService;
     private final CloudinaryImageUploader cloudinaryImageUploader;
     private final BusinessEmployeeMapper businessEmployeeMapper;
+    private final SubscriptionService subscriptionService;
 
     public OnboardingServiceImpl(
         BusinessRepository businessRepository,
@@ -45,7 +49,8 @@ public class OnboardingServiceImpl implements OnboardingService {
         BusinessMapper businessMapper,
         WorkingHoursService workingHoursService,
         CloudinaryImageUploader cloudinaryImageUploader,
-        BusinessEmployeeMapper businessEmployeeMapper
+        BusinessEmployeeMapper businessEmployeeMapper,
+        SubscriptionService subscriptionService
     ) {
         this.businessRepository = businessRepository;
         this.businessService = businessService;
@@ -55,6 +60,7 @@ public class OnboardingServiceImpl implements OnboardingService {
         this.workingHoursService = workingHoursService;
         this.cloudinaryImageUploader = cloudinaryImageUploader;
         this.businessEmployeeMapper = businessEmployeeMapper;
+        this.subscriptionService = subscriptionService;
     }
 
     @Override
@@ -86,8 +92,14 @@ public class OnboardingServiceImpl implements OnboardingService {
 
         Business savedBusiness = businessRepository.save(business);
 
-        BusinessEmployee ownerEmployee = BusinessEmployee.owner(savedBusiness, user);
-        businessEmployeeRepository.save(ownerEmployee);
+        BusinessEmployee ownerEmployee = businessEmployeeRepository
+            .findByUserLoginAndBusinessId(savedBusiness.getId())
+            .orElseGet(() -> BusinessEmployee.owner(savedBusiness, user));
+        ownerEmployee.setRole(BusinessRole.OWNER);
+        ownerEmployee.setPermissions(BusinessPermissionHandler.OWNER.getPermissions());
+        ownerEmployee.setStatus(BasicEntityStatus.ACTIVE);
+        ownerEmployee = businessEmployeeRepository.save(ownerEmployee);
+        subscriptionService.createFreeSubscription(savedBusiness);
 
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attributes != null) {
@@ -130,22 +142,29 @@ public class OnboardingServiceImpl implements OnboardingService {
         var business = businessRepository
             .getByLoggedInUserAndBusinessId(businessId)
             .orElseThrow(() -> new GeneralException("No Business Found", "business.not.found", HttpStatus.NOT_FOUND));
-        var bannerImage = cloudinaryImageUploader.uploadAndReplace(
-            onboardingImagesRequestDTO.getBannerImage(),
-            "business/" + business.getId() + "/banner",
-            business.getBannerPublicId()
-        );
-        var logoImage = cloudinaryImageUploader.uploadAndReplace(
-            onboardingImagesRequestDTO.getLogoImage(),
-            "business/" + business.getId() + "/logo",
-            business.getLogoPublicId()
-        );
 
-        business.setBannerUrl(bannerImage.url());
-        business.setBannerPublicId(bannerImage.publicId());
+        var bannerImage = onboardingImagesRequestDTO.getBannerImage();
+        if (bannerImage != null && !bannerImage.isEmpty()) {
+            var bannerUpload = cloudinaryImageUploader.uploadAndReplace(
+                bannerImage,
+                "business/" + business.getId() + "/banner",
+                business.getBannerPublicId()
+            );
+            business.setBannerUrl(bannerUpload.url());
+            business.setBannerPublicId(bannerUpload.publicId());
+        }
 
-        business.setLogo(logoImage.url());
-        business.setLogoPublicId(logoImage.publicId());
+        var logoImage = onboardingImagesRequestDTO.getLogoImage();
+        if (logoImage != null && !logoImage.isEmpty()) {
+            var logoUpload = cloudinaryImageUploader.uploadAndReplace(
+                logoImage,
+                "business/" + business.getId() + "/logo",
+                business.getLogoPublicId()
+            );
+            business.setLogo(logoUpload.url());
+            business.setLogoPublicId(logoUpload.publicId());
+        }
+
         business.setOnboardingStep(OnboardingSteps.COMPLETED);
         business.setOnboardingCompleted(true);
 

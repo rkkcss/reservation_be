@@ -61,8 +61,8 @@ public class OnboardingResource {
     @RequireBusinessRole(BusinessRole.OWNER)
     public ResponseEntity<?> onboardingImages(
         @TenantBusiness Long businessId,
-        @RequestParam(value = "bannerImage") MultipartFile bannerImage,
-        @RequestParam(value = "logoImage") MultipartFile logoImage
+        @RequestParam(value = "bannerImage", required = false) MultipartFile bannerImage,
+        @RequestParam(value = "logoImage", required = false) MultipartFile logoImage
     ) throws IOException {
         OnboardingImagesRequestDTO dto = new OnboardingImagesRequestDTO(bannerImage, logoImage);
         onboardingService.onboardingImagesUpload(dto, businessId);
